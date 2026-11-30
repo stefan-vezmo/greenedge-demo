@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GreenEdge Lawn Care — Priced from above</title>
+  <meta name="description" content="Lawn mowing in Melbourne, priced from the real size of your lawn, measured from aerial imagery.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
+  <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="images/hero-new.png" media="(min-width: 768px)" fetchpriority="high">
+  <link rel="preload" as="image" href="images/hero-mobile.png" media="(max-width: 767px)" fetchpriority="high">
+  <link rel="stylesheet" href="styles.css">
+  <script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+
+  <!-- ============ HERO ============ -->
+  <section class="hero" aria-labelledby="hero-title">
+
+    <!-- Full-screen photo + lawn survey. The photo uses object-fit: cover with
+         object-position (--px/--py); each .stage is the same box computed from the
+         same variables and the photo's aspect ratio, so the outlines (drawn in the
+         photo's own pixels) stay locked to the grass at every screen size.
+         Phones (< 768px) get a portrait photo with its own outlines. -->
+    <div class="media" aria-hidden="true">
+      <picture>
+        <source media="(max-width: 767px)" srcset="images/hero-mobile.png" width="941" height="1672">
+        <img class="photo" src="images/hero-new.png" width="1536" height="1024" alt="" fetchpriority="high">
+      </picture>
+
+      <div class="shade"></div>
+
+      <div class="stage stage--wide">
+        <svg class="survey" viewBox="0 0 1536 1024" preserveAspectRatio="none">
+          <g class="lawn">
+            <!-- Zone 01: back lawn, inside the fence, hedges and trees excluded -->
+            <path class="lawn__fill" d="M116 182L150 150L238 130L250 98L690 96L738 135L778 150L778 897L410 895L300 892L246 876L238 834L160 836L138 802L96 756Z"/>
+            <path class="lawn__stroke" pathLength="100" d="M116 182L150 150L238 130L250 98L690 96L738 135L778 150L778 897L410 895L300 892L246 876L238 834L160 836L138 802L96 756Z"/>
+            <!-- Zone 02: the two front lawns either side of the stone path -->
+            <path class="lawn__fill" d="M1018 658L1136 658L1138 868L1045 868L1040 912L1022 912Z"/>
+            <path class="lawn__stroke" pathLength="100" d="M1018 658L1136 658L1138 868L1045 868L1040 912L1022 912Z"/>
+            <path class="lawn__fill" d="M1184 634L1412 632L1460 640L1462 850L1418 852L1410 870L1186 870Z"/>
+            <path class="lawn__stroke" pathLength="100" d="M1184 634L1412 632L1460 640L1462 850L1418 852L1410 870L1186 870Z"/>
+            <g class="lawn__handles"></g>
+          </g>
+        </svg>
+
+        <!-- Survey annotations, positioned in photo pixels -->
+        <div class="notes">
+          <div class="note" style="--x:520; --y:260; --i:0">
+            <span class="note__line"></span>
+            <span class="mono note__label">Zone 01<b><span class="count" data-to="164">164</span> m²</b></span>
+          </div>
+          <div class="note note--pair" style="--x:1077; --y:762; --x2:1322; --i:1">
+            <span class="note__line"></span>
+            <span class="mono note__label">Zone 02<b><span class="count" data-to="46">46</span> m²</b></span>
+            <span class="note__line"></span>
+          </div>
+          <div class="note note--geo" style="--x:778; --y:150; --i:2">
+            <span class="note__line"></span>
+            <span class="mono note__label">Lat −37.81 / Lng 144.96</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage stage--tall" data-copy-box="104,778,68,858">
+        <svg class="survey" viewBox="0 0 941 1672" preserveAspectRatio="none">
+          <g class="lawn">
+            <!-- Zone 01: L-shaped back lawn wrapping the left of the house, inside the fence -->
+            <path class="lawn__fill" d="M68 170L90 130L130 108L560 104L640 108L858 106L858 778L463 778L463 840L392 840L392 1155L385 1155L385 1410L130 1410L100 1365L70 1290Z"/>
+            <path class="lawn__stroke" pathLength="100" d="M68 170L90 130L130 108L560 104L640 108L858 106L858 778L463 778L463 840L392 840L392 1155L385 1155L385 1410L130 1410L100 1365L70 1290Z"/>
+            <!-- Zone 02: the two front lawns beside the path -->
+            <path class="lawn__fill" d="M563 1205L648 1205L650 1390L572 1390L570 1440L563 1440Z"/>
+            <path class="lawn__stroke" pathLength="100" d="M563 1205L648 1205L650 1390L572 1390L570 1440L563 1440Z"/>
+            <path class="lawn__fill" d="M683 1185L882 1185L884 1360L842 1365L838 1392L683 1392Z"/>
+            <path class="lawn__stroke" pathLength="100" d="M683 1185L882 1185L884 1360L842 1365L838 1392L683 1392Z"/>
+            <g class="lawn__handles"></g>
+          </g>
+        </svg>
+
+        <div class="notes">
+          <div class="note" style="--x:200; --y:1000; --i:0">
+            <span class="note__line"></span>
+            <span class="mono note__label">Zone 01<b><span class="count" data-to="164">164</span> m²</b></span>
+          </div>
+          <div class="note note--pair" style="--x:606; --y:1300; --x2:783; --i:1">
+            <span class="note__line"></span>
+            <span class="mono note__label">Zone 02<b><span class="count" data-to="46">46</span> m²</b></span>
+            <span class="note__line"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <header class="topbar">
+      <a class="logo" href="#" aria-label="GreenEdge Lawn Care, home">
+        <span class="logo__mark" aria-hidden="true"></span>GreenEdge
+      </a>
+      <p class="mono topbar__meta"><span class="dot" aria-hidden="true"></span>Metro Melbourne · VIC</p>
+    </header>
+
+    <div class="hero__copy">
+      <h1 id="hero-title" class="hero__title">
+        <span class="line"><span class="line__in">Priced from</span></span>
+        <span class="line line--serif" style="--i:1"><span class="line__in">above.</span></span>
+      </h1>
+      <p class="hero__sub">Lawn mowing, quoted from satellite view. Outline your yard, get a fixed price in 30 seconds.</p>
+      <div class="hero__cta">
+        <a class="btn" href="#quote">Get your price in 30 seconds <span aria-hidden="true">→</span></a>
+        <a class="link" href="#how" style="--i:1">How it works</a>
+      </div>
+    </div>
+
+    <div class="scrim" aria-hidden="true"></div>
+
+    <!-- Appears once the photo has zoomed in -->
+    <div class="reveal" aria-hidden="true">
+      <p class="mono reveal__kicker">Total mowable area · 2 zones</p>
+      <p class="reveal__num">210&thinsp;m<sup>²</sup></p>
+      <p class="mono reveal__sub">Measured from satellite imagery · no site visit</p>
+    </div>
+
+    <p class="mono hero__scroll" aria-hidden="true">Scroll to measure <span class="hero__scroll-line"></span></p>
+
+  </section>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section class="how" id="how" aria-labelledby="how-title">
+    <div class="how__head">
+      <p class="mono how__kicker">How it works</p>
+      <h2 id="how-title" class="how__title">Three steps.<br>No site visit.</h2>
+    </div>
+
+    <ol class="steps">
+      <li class="step">
+        <span class="step__num" aria-hidden="true">01</span>
+        <div class="step__body">
+          <p class="mono step__meta">Step 01 · ~5 sec</p>
+          <h3 class="step__title">Find your address</h3>
+          <p class="step__text">Type your street. We pull up the latest aerial view of your block.</p>
+        </div>
+      </li>
+      <li class="step">
+        <span class="step__num" aria-hidden="true">02</span>
+        <div class="step__body">
+          <p class="mono step__meta">Step 02 · ~20 sec</p>
+          <h3 class="step__title">Outline your lawn</h3>
+          <p class="step__text">Tap around the grass you want cut. Front, back, nature strip: every square metre counts.</p>
+        </div>
+      </li>
+      <li class="step">
+        <span class="step__num" aria-hidden="true">03</span>
+        <div class="step__body">
+          <p class="mono step__meta">Step 03 · instant</p>
+          <h3 class="step__title">Get your price</h3>
+          <p class="step__text">A fixed price per mow, based on real area. No guesswork, no &ldquo;we'll see when we get there&rdquo;.</p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js" defer></script>
+  <script src="main.js" defer></script>
+</body>
+</html>

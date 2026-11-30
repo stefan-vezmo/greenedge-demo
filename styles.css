@@ -1,0 +1,665 @@
+/* =========================================================
+   GreenEdge Lawn Care — "measured from above"
+   ========================================================= */
+
+:root {
+  --bg: #0c0d0b;
+  --fg: #f3f1ea;
+  --muted: rgba(243, 241, 234, 0.58);
+  --hair: rgba(243, 241, 234, 0.16);
+  --lime: #c6f432;
+  --forest: 12, 26, 16; /* #0c1a10 as an rgb triplet for overlays */
+
+  --sans: "General Sans", system-ui, sans-serif;
+  --serif: "Instrument Serif", Georgia, serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+  --pad: clamp(20px, 3.4vw, 48px);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--sans);
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+a { color: inherit; }
+
+.mono {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  margin: 0;
+}
+
+/* =========================================================
+   HERO
+   ========================================================= */
+
+.hero {
+  /* object-position of the photo, as fractions (0 = left/top, 1 = right/bottom) */
+  --px: 0.5;
+  --py: 0.4;
+  --ratio: 1.5; /* desktop photo is 1536 × 1024 */
+
+  /* the photo's rendered box (object-fit: cover + object-position) */
+  --sw: max(100cqw, 100cqh * var(--ratio));
+  --sh: max(100cqh, 100cqw / var(--ratio));
+  --sl: calc((100cqw - var(--sw)) * var(--px));
+  --st: calc((100cqh - var(--sh)) * var(--py));
+
+  /* keep the headline + CTA inside the back lawn's outline:
+     left edge ≈ 10% across the photo, bottom ≈ 80% down */
+  --text-x: max(var(--pad), calc(var(--sl) + var(--sw) * 0.1));
+  --cta-b: max(var(--pad), calc(100cqh - var(--st) - var(--sh) * 0.8));
+
+  position: relative;
+  container-type: size;
+  height: 100vh;
+  height: 100svh;
+  min-height: 600px;
+  overflow: hidden;
+  isolation: isolate;
+  background: rgb(var(--forest));
+}
+
+/* ---------- full-screen photo + survey layer ---------- */
+.media {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  will-change: transform;
+}
+
+.photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: calc(var(--px) * 100%) calc(var(--py) * 100%);
+}
+
+/* The photo's rendered box under object-fit: cover + object-position,
+   rebuilt in CSS so the survey layer matches it exactly.
+   --iw/--ih are the photo's pixel size (the outlines' coordinate space). */
+.stage {
+  --iw: 1536;
+  --ih: 1024;
+  position: absolute;
+  width: var(--sw);
+  height: var(--sh);
+  left: var(--sl);
+  top: var(--st);
+}
+
+.stage--tall { --iw: 941; --ih: 1672; display: none; }
+
+.survey {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* light touch: the photo's sunlight stays; only a soft dark wash sits
+   behind the headline (left) and the top bar */
+.shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgba(var(--forest), 0.4), rgba(var(--forest), 0) 16%),
+    radial-gradient(ellipse 46% 60% at 20% 62%, rgba(var(--forest), 0.55), rgba(var(--forest), 0) 75%),
+    linear-gradient(to right, rgba(var(--forest), 0.35), rgba(var(--forest), 0) 50%);
+}
+
+/* ---------- lawn outline (drawn in photo pixels; widths set by main.js) ---------- */
+.lawn { pointer-events: none; }
+
+.lawn__fill {
+  fill: var(--lime);
+  fill-opacity: 0.06;
+  stroke: none;
+}
+
+.lawn__stroke {
+  fill: none;
+  stroke: var(--lime);
+  stroke-width: 3;
+  stroke-linejoin: miter;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+}
+
+.lawn__handles rect {
+  fill: rgb(var(--forest));
+  stroke: var(--lime);
+}
+
+/* ---------- top bar ---------- */
+.topbar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--pad) * 0.7) var(--pad);
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+
+.logo__mark {
+  width: 14px;
+  height: 14px;
+  background: var(--lime);
+  border-radius: 4px 50% 50% 50%;
+}
+
+.topbar__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lime);
+  box-shadow: 0 0 0 3px rgba(198, 244, 50, 0.18);
+}
+
+/* ---------- headline, subline, CTA ---------- */
+.hero__copy {
+  position: absolute;
+  z-index: 6;
+  left: var(--text-x);
+  right: var(--pad);
+  bottom: var(--cta-b);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.hero__copy > * { pointer-events: auto; }
+
+.hero__title {
+  margin: 0;
+  font-size: clamp(54px, 7.4vw, 128px);
+  line-height: 0.96;
+  pointer-events: none;
+  text-shadow: 0 2px 24px rgba(var(--forest), 0.55), 0 1px 2px rgba(var(--forest), 0.4);
+}
+
+.hero__sub {
+  margin: 22px 0 30px;
+  max-width: 38ch;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #d8d8d0;
+  text-wrap: pretty;
+  text-shadow: 0 1px 12px rgba(var(--forest), 0.7);
+}
+
+.line {
+  display: block;
+  overflow: hidden;
+  /* room for descenders / italic overhang inside the mask */
+  padding: 0 0.12em 0.1em 0;
+  margin-bottom: -0.1em;
+}
+
+.line__in { display: inline-block; }
+
+.line:first-child .line__in {
+  font-family: var(--sans);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+
+.line--serif .line__in {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--lime);
+}
+
+/* ---------- annotations ---------- */
+.notes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* --x / --y are photo pixels; converted to % of the stage */
+.note {
+  position: absolute;
+  left: calc(var(--x) / var(--iw) * 100%);
+  top: calc(var(--y) / var(--ih) * 100%);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.note::before { /* anchor dot */
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: calc(50% - 3px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fg);
+}
+
+.note__line {
+  width: clamp(18px, 3.4vw, 48px);
+  height: 0;
+  border-top: 1px solid var(--fg);
+  margin-right: 10px;
+}
+
+.note__label {
+  color: var(--fg);
+  padding: 6px 8px;
+  background: rgba(var(--forest), 0.72);
+  -webkit-backdrop-filter: blur(4px);
+          backdrop-filter: blur(4px);
+}
+.note__label b {
+  display: block;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--lime);
+  font-variant-numeric: tabular-nums;
+}
+
+/* one label for two areas: dot · line · label · line · dot */
+.note--pair {
+  width: calc((var(--x2) - var(--x)) / var(--iw) * 100%);
+}
+.note--pair .note__line { flex: 1; width: auto; margin: 0 8px; }
+.note--pair::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: calc(50% - 3px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fg);
+}
+
+/* ---------- scrim + big number ---------- */
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(var(--forest), 0.3), rgba(var(--forest), 0.75) 75%),
+    rgba(var(--forest), 0.2);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reveal {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--pad);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reveal__num {
+  margin: 0.08em 0 0.12em;
+  font-weight: 700;
+  font-size: clamp(110px, 25vw, 400px);
+  line-height: 0.85;
+  letter-spacing: -0.055em;
+  color: var(--lime);
+  white-space: nowrap;
+}
+
+.reveal__num sup {
+  font-size: 0.42em;
+  vertical-align: 0.95em;
+  margin-left: 0.04em;
+  letter-spacing: 0;
+}
+
+.reveal__kicker,
+.reveal__sub { color: var(--fg); text-wrap: balance; }
+
+/* ---------- CTA ---------- */
+.hero__cta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 28px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 0 26px;
+  border-radius: 999px;
+  background: var(--lime);
+  color: var(--bg);
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.btn span { transition: transform 0.2s ease; }
+
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 30px -10px rgba(198, 244, 50, 0.6);
+}
+.btn:hover span { transform: translateX(3px); }
+
+.link {
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--hair);
+  text-underline-offset: 6px;
+  transition: text-decoration-color 0.2s ease;
+}
+.link:hover { text-decoration-color: var(--lime); }
+
+.btn:focus-visible,
+.link:focus-visible,
+.logo:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 4px;
+}
+
+/* ---------- small extras ---------- */
+/* sits on the driveway (photo ≈ 894, 790), between the two zones,
+   clamped so it never leaves the screen */
+.hero__scroll {
+  position: absolute;
+  z-index: 6;
+  left: min(calc(var(--sl) + var(--sw) * 0.582), calc(100cqw - var(--pad) - 70px));
+  top: min(calc(var(--st) + var(--sh) * 0.77), calc(100cqh - var(--pad) - 60px));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  color: var(--fg);
+  text-shadow: 0 1px 8px rgba(var(--forest), 0.8);
+}
+
+.hero__scroll-line {
+  display: block;
+  width: 1px;
+  height: 36px;
+  background: linear-gradient(var(--fg), transparent);
+}
+
+.credit {
+  position: absolute;
+  z-index: 6;
+  right: var(--pad);
+  bottom: var(--pad);
+  font-size: 10px;
+  color: var(--muted);
+}
+.credit a { text-decoration: none; border-bottom: 1px solid var(--hair); }
+.credit a:hover { color: var(--fg); }
+
+/* =========================================================
+   LOAD SEQUENCE (only when JS is running; see main.js)
+   ========================================================= */
+
+.js .line__in { transform: translateY(105%); }
+.js .lawn__stroke { stroke-dashoffset: 100; }
+.js .lawn__fill,
+.js .lawn__handles rect,
+.js .note,
+.js .hero__sub,
+.js .hero__cta > * { opacity: 0; }
+
+.is-ready .line__in {
+  animation: line-up 1s var(--ease-out) forwards;
+  animation-delay: calc(0.15s + var(--i, 0) * 0.12s);
+}
+.is-ready .lawn__stroke { animation: draw 1.2s cubic-bezier(0.65, 0, 0.35, 1) 0.35s forwards; }
+.is-ready .lawn__fill   { animation: fade 0.6s ease 1.35s forwards; }
+.is-ready .lawn__handles rect { animation: pop 0.25s ease-out forwards; animation-delay: var(--d, 0.35s); }
+.is-ready .note { animation: fade 0.5s ease forwards; animation-delay: calc(1.55s + var(--i, 0) * 0.12s); }
+.is-ready .hero__sub { animation: rise 0.7s var(--ease-out) 0.42s forwards; }
+.is-ready .hero__cta > * { animation: rise 0.7s var(--ease-out) forwards; animation-delay: calc(0.55s + var(--i, 0) * 0.08s); }
+
+@keyframes line-up { to { transform: translateY(0); } }
+@keyframes draw    { to { stroke-dashoffset: 0; } }
+@keyframes fade    { to { opacity: 1; } }
+@keyframes pop     { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise    { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .js .line__in { transform: none; }
+  .js .lawn__stroke { stroke-dashoffset: 0; }
+  .js .lawn__fill, .js .lawn__handles rect,
+  .js .note, .js .hero__sub, .js .hero__cta > * { opacity: 1; }
+  .is-ready * { animation: none !important; }
+}
+
+/* =========================================================
+   HOW IT WORKS
+   ========================================================= */
+
+.how {
+  position: relative;
+  padding: clamp(96px, 14vw, 200px) var(--pad) clamp(96px, 12vw, 180px);
+  overflow: hidden;
+}
+
+/* faint topographic contours */
+.how::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("assets/contours.svg") center / cover no-repeat;
+  opacity: 0.07;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+          mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+}
+
+.how__head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: clamp(48px, 7vw, 100px);
+}
+
+.how__kicker { color: var(--lime); }
+
+.how__title {
+  margin: 0;
+  font-weight: 700;
+  font-size: clamp(40px, 5.4vw, 84px);
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--hair);
+}
+
+.step {
+  padding: clamp(24px, 2.6vw, 40px) clamp(20px, 2.4vw, 36px) 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(28px, 4vw, 64px);
+}
+
+.step + .step {
+  border-left: 1px solid var(--hair);
+  padding-left: clamp(20px, 2.4vw, 36px);
+}
+
+.step__num {
+  font-weight: 700;
+  font-size: clamp(96px, 11vw, 180px);
+  line-height: 0.8;
+  letter-spacing: -0.06em;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--lime);
+}
+
+.step__meta { color: var(--muted); margin-bottom: 14px; }
+
+.step__title {
+  margin: 0 0 12px;
+  font-weight: 700;
+  font-size: clamp(26px, 2.4vw, 36px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.step__text {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: #bdbdb5;
+}
+
+/* =========================================================
+   MOBILE / PORTRAIT
+   ========================================================= */
+
+/* phones: portrait photo, copy at the top over the plain lawn */
+@media (max-width: 767px) {
+  .hero {
+    --ratio: calc(941 / 1672); /* mobile photo */
+    --px: 0.72; /* crop from the left: whole house + right front lawn stay in view */
+    --py: 0.5;
+  }
+
+  .stage--wide { display: none; }
+  .stage--tall { display: block; }
+
+  .shade {
+    background: linear-gradient(to bottom,
+      rgba(var(--forest), 0.78) 0%,
+      rgba(var(--forest), 0.6) 30%,
+      rgba(var(--forest), 0.2) 50%,
+      rgba(var(--forest), 0) 62%);
+  }
+
+  /* main.js fits the block inside the open lawn above the house */
+  .hero__copy {
+    top: var(--copy-top, 160px);
+    left: var(--copy-left, var(--pad));
+    right: var(--copy-right, var(--pad));
+    bottom: auto;
+  }
+
+  .hero__title { font-size: 46px; }
+  .hero__sub { margin: 14px 0 20px; font-size: 16px; }
+
+  .hero__cta { gap: 12px 22px; }
+
+  .btn { min-height: 52px; padding: 0 22px; font-size: 15px; }
+
+  .hero__scroll { display: none; }
+
+  .note__label { font-size: 10px; padding: 5px 7px; }
+  .note__label b { font-size: 12px; }
+  .note__line { width: 14px; margin-right: 6px; }
+
+  .topbar__meta,
+  .note--geo { display: none; }
+}
+
+/* short phones: the whole photo is visible, so the house sits higher */
+@media (max-width: 767px) and (max-height: 700px) {
+  .hero__title { font-size: 40px; }
+  .hero__sub { margin: 10px 0 16px; font-size: 15px; line-height: 1.45; }
+  .btn { min-height: 48px; }
+  .hero__cta { gap: 10px 22px; }
+}
+
+@media (max-width: 720px) {
+  .steps {
+    grid-template-columns: 1fr;
+    border-top: 0;
+  }
+
+  .step,
+  .step + .step {
+    border-left: 0;
+    border-top: 1px solid var(--hair);
+    padding: 28px 0 44px;
+    gap: 24px;
+  }
+
+  .step__num { font-size: 96px; }
+}
+
+/* portrait tablets on the wide photo: keep the back lawn in view */
+@media (min-width: 768px) and (max-aspect-ratio: 1/1) {
+  .hero { --px: 0.15; }
+  .note--geo { display: none; }
+  /* the driveway is mostly off-screen here: put the hint under the lawn */
+  .hero__scroll {
+    left: 50%;
+    top: auto;
+    bottom: calc(var(--pad) * 0.6);
+  }
+}
+
+@media (max-width: 380px) {
+  .btn { padding: 0 18px; }
+}
