@@ -7,8 +7,14 @@
    Desktop (≥ 768px): the whole section is pinned for ~80vh of scroll per
    step; scroll progress picks the active step and the timeline tweens to its
    label, so scrolling back up plays everything in reverse.
-   Phones: no pinning. Each step gets its own copy of the app, which plays
-   just its own state when it scrolls into view. */
+   Phones: no GSAP pin. The same single app sits in a solid band that sticks
+   to the top with CSS (position: sticky); the steps scroll underneath, each
+   step's text sticking just below the band. Step 1 activates when its top
+   reaches 16px below the band; steps 2 and 3 activate when their top reaches
+   the bottom of the active text (the moment they start pushing it out), so
+   the active text is never under the band. All lines are measured from the
+   real heights; the same triggers run in reverse when scrolling up. While
+   step 3 is active a bottom bar with the price slides up (.how-bar). */
 
 (function () {
   const section = document.querySelector('.how');
@@ -55,17 +61,11 @@
 
   prepApp(mainApp);
 
-  // Without GSAP: every copy simply shows the finished state.
-  if (!window.gsap || !window.ScrollTrigger) {
-    steps.forEach((step) => {
-      const a = mainApp.cloneNode(true);
-      step.querySelector('.hstep__viz').appendChild(a);
-      prepApp(a);
-    });
-    return;
-  }
+  // Without GSAP the app simply shows its finished state (the default markup).
+  if (!window.gsap || !window.ScrollTrigger) return;
 
   gsap.registerPlugin(ScrollTrigger);
+  ScrollTrigger.config({ ignoreMobileResize: true }); // see main.js
 
   // ---------- the three states as one labelled timeline ----------
   function buildTimeline(app) {
@@ -189,33 +189,164 @@
     }
   );
 
-  // ---------- phones: stacked cards, each plays its own state ----------
+  // ---------- phones: sticky app, steps scroll underneath ----------
   mm.add(
     { mobile: '(max-width: 767px)', reduce: '(prefers-reduced-motion: reduce)' },
     (ctx) => {
       if (!ctx.conditions.mobile) return;
       const reduce = ctx.conditions.reduce;
+      const tl = buildTimeline(mainApp);
+      const band = section.querySelector('.how__visual');
+      const texts = steps.map((st) => st.querySelector('.hstep__text'));
+      const bar = document.querySelector('.how-bar');
+      const barBtn = bar && bar.querySelector('.how-bar__btn');
+      const GAP = 16;  // step 1 activates 16px below the band
+      const FADE = 24; // the fade under the band; step text sticks below it
+      const LAST = steps.length - 1;
+      let move;
+      let bandH = 0;
+      let textH = [];
+      let viewH = 0;   // small-viewport height in px, measured once
+      let viewW = 0;
+      let step3 = false;
+      let settled = false; // step 3's text has reached its spot under the band
+      let inSection = false;
 
-      const clones = steps.map((step, i) => {
-        const a = mainApp.cloneNode(true);
-        step.querySelector('.hstep__viz').appendChild(a);
-        // cards 1 and 2 never reach the price state: drop it so the panel stays compact
-        if (i < steps.length - 1) a.classList.add('app--no-price');
-        prepApp(a);
-        const tl = buildTimeline(a);
-        const from = i === 0 ? 0 : 's' + i;
-        const to = 's' + (i + 1);
-        tl.seek(from, false);
+      section.classList.add('is-live');
+
+      // 100svh in px, measured once (and again only if the WIDTH changes, i.e.
+      // rotation), so Safari's address bar never changes any of our numbers.
+      const measureView = () => {
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100svh;visibility:hidden;pointer-events:none';
+        document.body.appendChild(probe);
+        viewH = probe.offsetHeight || window.innerHeight;
+        probe.remove();
+        viewW = window.innerWidth;
+      };
+      measureView();
+
+      // activation line (px from the top of the viewport) for step i
+      const lineFor = (i) => (i === 0 ? bandH + GAP : bandH + FADE + textH[i - 1]);
+
+      // Real heights feed the CSS (sticky text, spacer) and the trigger lines.
+      const measure = () => {
+        const h = Math.round(band.offsetHeight);
+        const th = texts.map((t) => Math.round(t.offsetHeight));
+        const spacer = Math.max(0, viewH - h - FADE - th[LAST] + 16);
+        if (h === bandH && th.join() === textH.join() && section.style.getPropertyValue('--spacer-h') === spacer + 'px') return false;
+        bandH = h;
+        textH = th;
+        section.style.setProperty('--band-h', h + 'px');
+        // after the last step: enough room for step 3's top to rise to its
+        // sticky spot under the band, which pushes step 2 fully out of view
+        section.style.setProperty('--spacer-h', spacer + 'px');
+        return true;
+      };
+      measure();
+      let raf = 0;
+      const ro = new ResizeObserver(() => {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => { if (measure()) ScrollTrigger.refresh(); });
+      });
+      ro.observe(band);
+      texts.forEach((t) => ro.observe(t));
+      // only a width change (rotation) counts; height-only = address bar
+      const onResize = () => {
+        if (window.innerWidth === viewW) return;
+        measureView();
+        if (measure()) ScrollTrigger.refresh();
+      };
+      window.addEventListener('resize', onResize);
+
+      // ---- bottom bar: shown while step 3 is active (once its text has settled
+      // under the band, so the bar never covers it) and the section is on screen
+      const syncBar = () => {
+        if (!bar) return;
+        const show = step3 && settled && inSection;
+        bar.classList.toggle('is-shown', show);
+        bar.setAttribute('aria-hidden', show ? 'false' : 'true');
+        barBtn.tabIndex = show ? 0 : -1;
+      };
+      // CTA: the estimator (#quote) if the page has one, else the hero CTA
+      const onBarClick = (e) => {
+        const target = document.getElementById('quote');
+        e.preventDefault();
+        const behavior = reduce ? 'auto' : 'smooth';
+        if (target) target.scrollIntoView({ behavior, block: 'start' });
+        else window.scrollTo({ top: 0, behavior });
+        bar.classList.remove('is-shown');
+      };
+      if (barBtn) barBtn.addEventListener('click', onBarClick);
+
+      const go = (label, active) => {
+        steps.forEach((s, k) => s.classList.toggle('is-active', k === active));
+        step3 = active === LAST && label === 's' + (LAST + 1);
+        syncBar();
+        if (move) move.kill();
+        move = null;
+        // The app must always match the active step, even when scrolling fast:
+        // - more than one state away (another step's label lies between where
+        //   the timeline is now and the target): jump straight there
+        // - one state away: play it quickly, max 0.4s
+        const to = typeof label === 'number' ? label : tl.labels[label];
+        const from = tl.time();
+        const lo = Math.min(from, to), hi = Math.max(from, to);
+        const skips = Object.values(tl.labels).some((t) => t > lo + 1e-3 && t < hi - 1e-3);
+        if (reduce || skips) tl.seek(to, false); // false: still update text + counters
+        else if (Math.abs(to - from) > 1e-3) {
+          move = tl.tweenTo(to, { duration: Math.min(0.4, Math.abs(to - from)), ease: 'power2.out' });
+        }
+      };
+      steps[0].classList.add('is-active');
+
+      steps.forEach((step, i) => {
         ScrollTrigger.create({
-          trigger: a,
-          start: 'top 80%',
-          once: true,
-          onEnter: () => (reduce ? tl.seek(to, false) : tl.tweenFromTo(from, to)),
+          trigger: step,
+          start: () => 'top ' + lineFor(i) + 'px',
+          end: 'max',
+          invalidateOnRefresh: true,
+          onEnter: () => go('s' + (i + 1), i),
+          // scrolling back up past this line: back to the previous step
+          // (above step 1: rewind to the empty app)
+          onLeaveBack: () => (i === 0 ? go(0, 0) : go('s' + i, i - 1)),
         });
-        return a;
       });
 
-      return () => clones.forEach((a) => a.remove());
+      ScrollTrigger.create({
+        trigger: steps[LAST],
+        start: () => 'top ' + (bandH + FADE + 1) + 'px',
+        end: 'max',
+        invalidateOnRefresh: true,
+        // (enter/leave-back, not onToggle: at the very bottom of the page a
+        // trigger ending at 'max' counts as left)
+        onEnter: () => { settled = true; syncBar(); },
+        onLeaveBack: () => { settled = false; syncBar(); },
+      });
+
+      // the bar leaves once the section's end has scrolled up past the band
+      ScrollTrigger.create({
+        trigger: section,
+        start: 'top bottom',
+        end: () => 'bottom ' + (bandH + FADE) + 'px',
+        invalidateOnRefresh: true,
+        onToggle: (self) => { inSection = self.isActive; syncBar(); },
+      });
+
+      return () => {
+        ro.disconnect();
+        window.removeEventListener('resize', onResize);
+        section.style.removeProperty('--spacer-h');
+        if (barBtn) barBtn.removeEventListener('click', onBarClick);
+        step3 = false;
+        syncBar();
+        cancelAnimationFrame(raf);
+        if (move) move.kill();
+        section.classList.remove('is-live');
+        section.style.removeProperty('--band-h');
+        steps.forEach((s) => s.classList.remove('is-active'));
+        tl.progress(1).kill();
+      };
     }
   );
 })();

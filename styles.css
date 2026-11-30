@@ -495,10 +495,29 @@ a { color: inherit; }
 .defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 
 .how {
+  /* where the background grid is strongest (behind the app) */
+  --grid-at: 70% 50%;
   position: relative;
+  isolation: isolate;
+  overflow-x: clip; /* contain the glow without breaking position: sticky */
   background: var(--bg);
   box-sizing: border-box;
   padding: clamp(32px, 7vh, 80px) var(--pad);
+}
+
+/* faint map grid, fading out toward every edge */
+.how::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(198, 244, 50, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(198, 244, 50, 0.07) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 55% 65% at var(--grid-at), #000 20%, transparent 100%);
+          mask-image: radial-gradient(ellipse 55% 65% at var(--grid-at), #000 20%, transparent 100%);
 }
 
 /* desktop: one screen, 35% steps / 60% visual; the whole section pins */
@@ -573,8 +592,6 @@ a { color: inherit; }
 .how.is-live .hstep { opacity: 0.25; }
 .how.is-live .hstep.is-active { opacity: 1; }
 
-.hstep__viz { display: none; }
-
 .hstep__label {
   color: var(--lime);
   margin-bottom: clamp(8px, 1.4vh, 12px);
@@ -598,7 +615,26 @@ a { color: inherit; }
 }
 
 /* ---------- the estimator app ---------- */
-.how__visual { min-width: 0; }
+.how__visual {
+  position: relative;
+  min-width: 0;
+}
+
+/* soft green glow behind the app. It must be clearly larger than the
+   (opaque) app panel, or it only peeks out at the edges. */
+.how__visual::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1400px;
+  height: 1050px;
+  z-index: -1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(198, 244, 50, 0.12), rgba(198, 244, 50, 0.05) 50%, transparent);
+  filter: blur(30px);
+}
 
 .app {
   --gap: 14px;
@@ -827,7 +863,9 @@ a { color: inherit; }
 }
 .app__amount span { font-size: 14px; font-weight: 400; color: #bdbdb5; letter-spacing: 0; }
 
+.app__btn > span:last-child { margin-left: 8px; }
 .app__btn {
+  gap: 0; /* "Book" + " this mow" must read as one label */
   align-self: stretch;
   justify-content: center;
   min-height: 42px;
@@ -889,64 +927,172 @@ a { color: inherit; }
   .hero__cta { gap: 10px 22px; }
 }
 
-/* phones: stacked cards, no pinning; compact app with the panel under the map */
+/* phones: ONE compact app that sticks to the top (CSS sticky) while the
+   steps scroll underneath; it un-sticks when the section ends */
 @media (max-width: 767px) {
-  .how { padding-top: 80px; padding-bottom: 64px; }
-  .how__left { gap: 32px; }
+  .how {
+    --grid-at: 50% 30%;
+    display: flex;
+    flex-direction: column;
+    padding-top: 80px;
+    padding-bottom: 24px;
+  }
+  .how__left { display: contents; }
+  .how__head { order: 1; margin-bottom: 24px; gap: 14px; }
+  .how__visual { order: 2; }
+  .how__track { order: 3; }
   .how__title { font-size: 40px; }
 
-  .how__visual,
-  .how__progress,
-  .how__track::before { display: none; }
-  .how__track { padding-left: 0; }
-  .how__steps { gap: 0; }
-
-  .hstep,
-  .how.is-live .hstep {
-    opacity: 1;
-    padding: 28px 0 36px;
-    border-top: 1px solid var(--hair);
+  /* solid full-width band that holds the app; step text slides under it */
+  .how__visual {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: 0 calc(-1 * var(--pad));
+    padding: 12px 16px;
+    background: var(--bg);
+  }
+  /* glow stays inside the band on phones (it would tint the steps otherwise) */
+  .how__visual::before {
+    inset: 0;
+    left: 0;
+    top: 0;
+    width: auto;
+    height: auto;
+    transform: none;
+    filter: none;
+    background: radial-gradient(ellipse 70% 80% at 50% 50%, rgba(198, 244, 50, 0.08), transparent);
+  }
+  /* text fades out under the band instead of being cut */
+  .how__visual::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 24px;
+    background: linear-gradient(var(--bg), rgba(12, 13, 11, 0));
+    pointer-events: none;
   }
 
-  .hstep__viz { display: block; margin-bottom: 22px; }
+  .how__progress,
+  .how__track::before { display: none; }
+  /* start the steps below the band's 24px fade */
+  .how__track { padding-left: 0; margin-top: 24px; }
+  .how__steps { gap: 0; }
+
+  /* --band-h is the band's real height (set by how.js). Each step is ~45vh of
+     scroll. Its text sticks just under the band (below the 24px fade), and
+     the next step's text pushes it out from below, so the active text is
+     always fully visible. */
+  /* svh (small viewport) never changes when Safari's address bar shows/hides */
+  .hstep { min-height: 45svh; }
+  .hstep__text {
+    position: sticky;
+    top: calc(var(--band-h, 330px) + 24px);
+    padding-bottom: 22px;
+  }
+  /* last step: natural height + a spacer (sized by how.js) so step 3 reaches
+     its activation line and step 2 is pushed fully under the band before the
+     section ends */
+  .hstep:last-child { min-height: 0; }
+  .hstep__spacer { height: var(--spacer-h, 40svh); }
+  .how.is-live .hstep { opacity: 0.25; }
+  .how.is-live .hstep.is-active { opacity: 1; }
+
   .hstep__label { margin-bottom: 10px; }
   .hstep__title { font-size: 28px; margin-bottom: 8px; }
   .hstep__desc { font-size: 16px; }
 
-  .app { --gap: 10px; border-radius: 20px; }
-  .app__search { height: 40px; padding: 0 13px; font-size: 14px; border-radius: 10px; }
-  .app__caret { height: 16px; }
+  /* compact app: search, 16:10 map, one-row panel; ≤ 50% of the screen */
+  .app { --gap: 8px; border-radius: 18px; padding: 8px; }
+  .app__search { height: 36px; padding: 0 12px; gap: 8px; font-size: 14px; border-radius: 10px; }
+  .app__caret { height: 15px; }
   .app__mode { display: none; }
   .app__main { grid-template-columns: 1fr; }
-  .app__map { border-radius: 12px; }
-  .app__ctl { width: 28px; height: 28px; font-size: 15px; }
-  .app__controls { right: 9px; top: 9px; }
-  .app__scale { left: 9px; bottom: 9px; }
-
-  .app--no-price .app__price { display: none; }
-  .app__scale { left: 8px; bottom: 6px; padding: 4px 7px; }
-  .app__scale-bar { width: 32px; }
-
-  /* panel under the map: zones, total, then the price as one row */
-  .app__side { padding: 12px 14px 14px; }
-  .app__side-title { margin-bottom: 2px; }
-  .app__empty { top: 34px; left: 14px; right: 14px; }
-  .app__zone { padding: 7px 0; font-size: 13px; }
-  .app__total { padding-top: 8px; font-size: 13px; }
-  .app__total b { font-size: 17px; }
-  .app__price {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 4px 12px;
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  .app__map {
+    aspect-ratio: auto;
+    height: min(calc((100vw - 32px - 18px) * 0.625), calc(50svh - 152px));
+    border-radius: 12px;
   }
-  .app__demo { grid-column: 1; justify-self: start; }
-  .app__amount { grid-column: 1; font-size: 24px; }
-  .app__amount span { font-size: 12px; }
-  .app__btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; min-height: 38px; padding: 0 14px; font-size: 13px; }
+  .app__ctl { width: 26px; height: 26px; font-size: 14px; }
+  .app__controls { right: 8px; top: 8px; border-radius: 8px; }
+  .app__ctl--compass svg { width: 12px; height: 12px; }
+  .app__scale { left: 8px; bottom: 6px; padding: 3px 6px; gap: 6px; }
+  .app__scale-bar { width: 28px; }
+  .app__scale .mono { font-size: 9px; }
+
+  .app__side {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 46px;
+    padding: 6px 8px 6px 12px;
+    border-radius: 12px;
+  }
+  .app__side-title,
+  .app__empty,
+  .app__zones,
+  .app__btn-long { display: none; }
+  .app__total { padding: 0; gap: 8px; font-size: 13px; }
+  .app__total b { margin-left: 0; font-size: 18px; }
+  /* the price lives in the bottom bar on phones */
+  .app__price { display: none; }
+}
+
+/* ---------- phones: bottom bar shown while step 3 is active ---------- */
+.how-bar { display: none; }
+
+@media (max-width: 767px) {
+  .how-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: rgba(20, 22, 18, 0.96);
+    -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 -16px 40px -20px rgba(0, 0, 0, 0.8);
+    transform: translateY(110%);
+    visibility: hidden;
+    transition: transform 0.4s var(--ease-out), visibility 0s linear 0.4s;
+  }
+  .how-bar.is-shown {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.4s var(--ease-out), visibility 0s;
+  }
+
+  .how-bar__price { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+  .how-bar__demo {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 9px;
+    color: var(--muted);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+  .how-bar__amount {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .how-bar__amount span { font-size: 13px; font-weight: 400; color: #bdbdb5; letter-spacing: 0; }
+  .how-bar__btn { min-height: 44px; padding: 0 16px; font-size: 14px; white-space: nowrap; gap: 8px; }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .how-bar, .how-bar.is-shown { transition: none; }
 }
 
 /* portrait tablets on the wide photo: keep the back lawn in view */

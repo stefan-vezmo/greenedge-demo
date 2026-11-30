@@ -146,6 +146,9 @@
   }
 
   gsap.registerPlugin(ScrollTrigger);
+  // iPhone Safari: the address bar showing/hiding resizes the viewport; don't
+  // recalculate every trigger (and jump the page) for that.
+  ScrollTrigger.config({ ignoreMobileResize: true });
 
   const zoomTo = () => {
     const fill = Math.max(hero.clientWidth / zonePx.w, hero.clientHeight / zonePx.h) * 0.95;
