@@ -17,11 +17,38 @@
       drawing. The area (spherical.computeArea) shows live on the map.
    5. Finished zones are listed in the panel with a delete button and a lime
       total; their corners can be dragged and the areas update live.
-   Hooks for later stages: section[data-stage] ("outline" / "outside"), and
-   the events "estimator:address" { address, location, inside, distance }
-   and "estimator:zones" { zones: [{ area, path }], total }. */
+   Stage 3: price + request.
+   6. With at least one zone the panel shows the price (PRICING below):
+      frequency, extras, live total per mow. "Book this mow" opens a short
+      form that POSTs to /api/quote (Resend email + AI reply draft there).
+   Events: "estimator:address" { address, location, inside, distance },
+   "estimator:zones" { zones: [{ area, path }], total }. */
 
 (function () {
+  // ===================================================================
+  // PRICING — DEMO VALUES, not real prices. All pricing lives here.
+  // api/quote.js recomputes the price with a copy of these numbers
+  // (keep both in sync; the owner email flags any difference).
+  //   per mow = max(minimum, minimum + (m² − includedM2) × perExtraM2)
+  //             × (1 − frequency discount)   + extras (full price)
+  //   rounded to whole dollars.
+  // ===================================================================
+  const PRICING = {
+    symbol: 'A$',
+    minimum: 45,       // A$45 covers up to 150 m²…
+    includedM2: 150,
+    perExtraM2: 0.18,  // …then A$0.18 per extra m²
+    frequencies: [
+      { id: 'once', label: 'Once-off', discount: 0 },
+      { id: 'fortnightly', label: 'Fortnightly', discount: 0.10 },
+      { id: 'weekly', label: 'Weekly', discount: 0.15 },
+    ],
+    extras: [
+      { id: 'edging', label: 'Edging & whipper snipping', price: 10 },
+      { id: 'greenwaste', label: 'Green waste removal', price: 15 },
+    ],
+  };
+
   const section = document.getElementById('estimator');
   if (!section) return;
 
@@ -36,6 +63,7 @@
   const zonesList = section.querySelector('.est__zones');
   const zonesEmpty = section.querySelector('.est__zones-empty');
   const totalEl = section.querySelector('.est__total');
+  const chipEl = section.querySelector('.est__chip');
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const MELBOURNE = { lat: -37.8136, lng: 144.9631 };
@@ -183,6 +211,9 @@
 
       addressEl.textContent = address;
       addressEl.classList.remove('is-empty');
+      job.address = address;
+      job.location = target;
+      resetRequest();
       showNote('Checking…');
       if (pin) pin.map = null;
 
@@ -482,10 +513,9 @@
       zonesEmpty.hidden = zones.length > 0;
       totalEl.hidden = zones.length === 0;
       totalEl.querySelector('b').textContent = m2(total);
-      section.dispatchEvent(new CustomEvent('estimator:zones', {
-        bubbles: true,
-        detail: { zones: zones.map((z) => ({ area: areaOf(z.points), path: z.points.slice() })), total },
-      }));
+      const detail = { zones: zones.map((z) => ({ area: areaOf(z.points), path: z.points.slice() })), total };
+      onZones(detail);
+      section.dispatchEvent(new CustomEvent('estimator:zones', { bubbles: true, detail }));
     }
 
     // which tools show: "Draw zone" when idle inside the area; undo / cancel / finish while drawing
@@ -498,6 +528,192 @@
       ['undo', 'cancel', 'finish'].forEach((a) => { tool(a).hidden = !drawing; });
     }
   }
+
+  // =====================================================================
+  // Stage 3: price + request
+  // =====================================================================
+  const job = { address: '', location: null, zones: [], total: 0 };
+  const priceEl = section.querySelector('.est__price');
+  const freqEl = section.querySelector('.est__freq');
+  const extrasEl = section.querySelector('.est__extras');
+  const amountEl = section.querySelector('.est__amount-val');
+  const breakdownEl = section.querySelector('.est__breakdown');
+  const bookBtn = section.querySelector('.est__book');
+  const form = section.querySelector('.est__form');
+  const sendBtn = form.querySelector('.est__send');
+  const sendLabel = form.querySelector('.est__send-label');
+  const failEl = form.querySelector('.est__fail');
+  const failText = form.querySelector('.est__fail-text');
+  const sentEl = section.querySelector('.est__sent');
+  const money = (n) => PRICING.symbol + n.toLocaleString('en-AU');
+
+  // frequency (radio chips) and extras (switches), built from PRICING
+  PRICING.frequencies.forEach((f, i) => {
+    const label = el('label', 'est__seg');
+    const input = el('input');
+    input.type = 'radio';
+    input.name = 'est-frequency';
+    input.value = f.id;
+    input.checked = i === 0;
+    const text = el('span', null, f.label);
+    if (f.discount) text.append(el('small', null, '−' + Math.round(f.discount * 100) + '%'));
+    label.append(input, text);
+    freqEl.append(label);
+  });
+  PRICING.extras.forEach((x) => {
+    const label = el('label', 'est__extra');
+    const input = el('input');
+    input.type = 'checkbox';
+    input.name = 'est-extra';
+    input.value = x.id;
+    label.append(input, el('span', 'est__switch'), el('span', 'est__extra-name', x.label), el('b', null, '+' + money(x.price)));
+    extrasEl.append(label);
+  });
+  freqEl.addEventListener('change', renderPrice);
+  extrasEl.addEventListener('change', renderPrice);
+
+  const selection = () => ({
+    frequency: PRICING.frequencies.find((f) => f.id === (freqEl.querySelector('input:checked') || {}).value) || PRICING.frequencies[0],
+    extras: PRICING.extras.filter((x) => extrasEl.querySelector(`input[value="${x.id}"]`).checked),
+  });
+
+  function priceFor(totalM2, frequency, extras) {
+    const area = Math.round(totalM2);
+    const mowing = PRICING.minimum + Math.max(0, area - PRICING.includedM2) * PRICING.perExtraM2;
+    const extrasSum = extras.reduce((s, x) => s + x.price, 0);
+    return Math.round(mowing * (1 - frequency.discount) + extrasSum);
+  }
+
+  function renderPrice() {
+    const { frequency, extras } = selection();
+    amountEl.textContent = money(priceFor(job.total, frequency, extras));
+    const parts = [m2(job.total), frequency.label + (frequency.discount ? ' −' + Math.round(frequency.discount * 100) + '%' : '')];
+    if (extras.length) parts.push(extras.length === 1 ? '1 extra' : extras.length + ' extras');
+    breakdownEl.textContent = parts.join(' · ');
+  }
+
+  function onZones({ zones, total }) {
+    job.zones = zones;
+    job.total = total;
+    chipEl.hidden = zones.length === 0;
+    chipEl.querySelector('b').textContent = m2(total);
+    priceEl.hidden = zones.length === 0;
+    if (zones.length) renderPrice();
+  }
+
+  // a new address: back to the price with the "Book" button (typed details are kept)
+  function resetRequest() {
+    form.hidden = true;
+    failEl.hidden = true;
+    sentEl.hidden = true;
+    bookBtn.hidden = false;
+  }
+
+  bookBtn.addEventListener('click', () => {
+    bookBtn.hidden = true;
+    form.hidden = false;
+    form.elements.name.focus({ preventScroll: true });
+    form.scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth', block: 'nearest' });
+  });
+
+  // ---- validation (the server checks again)
+  const rules = {
+    name: (v) => (v.trim().length >= 2 ? '' : 'Please enter your name.'),
+    phone: (v) => (/^[\d\s+\-()]+$/.test(v.trim()) && v.replace(/\D/g, '').length >= 8 ? '' : 'Please enter a valid phone number.'),
+    email: (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? '' : 'Please enter a valid email address.'),
+    day: () => (form.querySelector('input[name="day"]:checked') ? '' : 'Please choose a preferred day.'),
+  };
+  function showError(name, msg) {
+    const err = section.querySelector(`#est-${name}-err`);
+    err.textContent = msg;
+    err.hidden = !msg;
+    const field = name === 'day' ? null : form.elements[name];
+    if (field) field.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  }
+  form.addEventListener('input', (e) => {
+    const name = e.target.name;
+    if (!rules[name]) return;
+    const err = section.querySelector(`#est-${name}-err`);
+    if (!err.hidden) showError(name, rules[name](e.target.value)); // clear errors as they're fixed
+  });
+
+  let sending = false;
+  function setSending(on) {
+    sending = on;
+    sendBtn.disabled = on;
+    sendLabel.textContent = on ? 'Sending…' : 'Send request';
+    form.setAttribute('aria-busy', String(on));
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (sending) return;
+    failEl.hidden = true;
+
+    let firstBad = null;
+    Object.keys(rules).forEach((name) => {
+      const msg = rules[name](name === 'day' ? '' : form.elements[name].value);
+      showError(name, msg);
+      if (msg && !firstBad) firstBad = name;
+    });
+    if (firstBad) {
+      (firstBad === 'day' ? form.querySelector('input[name="day"]') : form.elements[firstBad]).focus();
+      return;
+    }
+
+    const { frequency, extras } = selection();
+    const payload = {
+      address: job.address,
+      location: job.location,
+      zones: job.zones.map((z) => ({ path: z.path })),
+      totalM2: Math.round(job.total),
+      frequency: frequency.id,
+      extras: extras.map((x) => x.id),
+      price: priceFor(job.total, frequency, extras),
+      name: form.elements.name.value.trim(),
+      phone: form.elements.phone.value.trim(),
+      email: form.elements.email.value.trim(),
+      day: form.querySelector('input[name="day"]:checked').value,
+      notes: form.elements.notes.value.trim(),
+      company: form.elements.company.value, // honeypot
+    };
+
+    setSending(true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    try {
+      const res = await fetch('/api/quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+      let body = null;
+      try { body = await res.json(); } catch { /* not JSON, e.g. a 404 page */ }
+      if (res.ok && body && body.ok) {
+        form.hidden = true;
+        sentEl.hidden = false;
+        sentEl.focus({ preventScroll: true });
+        sentEl.scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth', block: 'nearest' });
+      } else {
+        showFail(res.status === 400 && body && body.error ? body.error : null);
+      }
+    } catch {
+      showFail(null);
+    } finally {
+      clearTimeout(timer);
+      setSending(false);
+    }
+  });
+
+  function showFail(message) {
+    failText.textContent = message || "We couldn't send your request.";
+    failEl.hidden = false;
+  }
+  form.querySelector('.est__retry').addEventListener('click', () => {
+    if (form.requestSubmit) form.requestSubmit();
+    else form.dispatchEvent(new Event('submit', { cancelable: true }));
+  });
 
   // ---------- small DOM helpers ----------
   function el(tag, cls, text) {

@@ -229,7 +229,7 @@
 
             <div class="app__price">
               <span class="mono app__demo">Demo price</span>
-              <p class="app__amount">€38 <span>per mow</span></p>
+              <p class="app__amount">A$56 <span>per mow</span></p>
               <span class="btn app__btn">Book<span class="app__btn-long">&nbsp;this mow</span> <span>→</span></span>
             </div>
           </aside>
@@ -243,7 +243,7 @@
   <div class="how-bar" aria-hidden="true">
     <div class="how-bar__price">
       <span class="mono how-bar__demo">Demo price</span>
-      <p class="how-bar__amount">€38 <span>per mow</span></p>
+      <p class="how-bar__amount">A$56 <span>per mow</span></p>
     </div>
     <a class="btn how-bar__btn" href="#estimator" tabindex="-1">Get your real price <span aria-hidden="true">→</span></a>
   </div>
@@ -274,6 +274,8 @@
       <div class="est__main">
         <div class="est__map-wrap">
           <div class="est__map"></div>
+          <!-- phones: running total on the map (the panel is below it) -->
+          <p class="est__chip" hidden>Total <b>0 m²</b></p>
           <!-- drawing UI (estimator.js toggles these) -->
           <p class="est__hint" hidden>Tap each corner of your lawn</p>
           <div class="est__tools" hidden>
@@ -289,20 +291,92 @@
           </div>
         </div>
 
-        <aside class="est__side" aria-live="polite">
+        <aside class="est__side">
           <div class="est__block">
             <p class="mono est__label">Address</p>
             <p class="est__address is-empty">No address yet</p>
           </div>
           <div class="est__block">
             <p class="mono est__label">Service area</p>
-            <div class="est__area"><p class="est__muted">Choose an address to check.</p></div>
+            <div class="est__area" aria-live="polite"><p class="est__muted">Choose an address to check.</p></div>
           </div>
           <div class="est__block est__block--zones">
             <p class="mono est__label">Zones</p>
             <p class="est__muted est__zones-empty">Outline your lawn to add zones.</p>
             <ul class="est__zones"></ul>
             <div class="est__total" hidden>Total<b>0 m²</b></div>
+          </div>
+
+          <!-- price + request (shown once there's a zone; options come from PRICING in estimator.js) -->
+          <div class="est__block est__price" hidden>
+            <div class="est__price-head">
+              <p class="mono est__label">Your price</p>
+              <span class="mono est__demo">Demo prices</span>
+            </div>
+            <fieldset class="est__group">
+              <legend class="est__legend">How often</legend>
+              <div class="est__freq"></div>
+            </fieldset>
+            <fieldset class="est__group">
+              <legend class="est__legend">Extras</legend>
+              <div class="est__extras"></div>
+            </fieldset>
+            <div class="est__amount-row">
+              <p class="est__amount"><span class="est__amount-val">A$45</span> <span class="est__per">per mow</span></p>
+              <p class="est__breakdown"></p>
+            </div>
+            <button type="button" class="btn est__book">Book this mow <span aria-hidden="true">→</span></button>
+
+            <form class="est__form" novalidate hidden>
+              <p class="mono est__label">Your details</p>
+              <div class="est__field">
+                <label for="est-name">Name</label>
+                <input id="est-name" name="name" type="text" autocomplete="name" maxlength="100" required aria-describedby="est-name-err">
+                <p class="est__err" id="est-name-err" hidden></p>
+              </div>
+              <div class="est__field">
+                <label for="est-phone">Phone</label>
+                <input id="est-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="40" required aria-describedby="est-phone-err">
+                <p class="est__err" id="est-phone-err" hidden></p>
+              </div>
+              <div class="est__field">
+                <label for="est-email">Email</label>
+                <input id="est-email" name="email" type="email" autocomplete="email" maxlength="200" required aria-describedby="est-email-err">
+                <p class="est__err" id="est-email-err" hidden></p>
+              </div>
+              <fieldset class="est__field est__days" aria-describedby="est-day-err">
+                <legend>Preferred day</legend>
+                <div class="est__chips">
+                  <label class="est__chip-opt"><input type="radio" name="day" value="mon"><span>Mon</span></label>
+                  <label class="est__chip-opt"><input type="radio" name="day" value="tue"><span>Tue</span></label>
+                  <label class="est__chip-opt"><input type="radio" name="day" value="wed"><span>Wed</span></label>
+                  <label class="est__chip-opt"><input type="radio" name="day" value="thu"><span>Thu</span></label>
+                  <label class="est__chip-opt"><input type="radio" name="day" value="fri"><span>Fri</span></label>
+                  <label class="est__chip-opt"><input type="radio" name="day" value="sat"><span>Sat</span></label>
+                </div>
+                <p class="est__err" id="est-day-err" hidden></p>
+              </fieldset>
+              <div class="est__field">
+                <label for="est-notes">Notes <span class="est__opt">(optional)</span></label>
+                <textarea id="est-notes" name="notes" rows="3" maxlength="1000" placeholder="Gate code, dog in the yard, anything we should know"></textarea>
+              </div>
+              <!-- honeypot: hidden from people, bots fill it in -->
+              <div class="est__hp" aria-hidden="true">
+                <label for="est-company">Company</label>
+                <input id="est-company" name="company" type="text" tabindex="-1" autocomplete="off">
+              </div>
+              <button type="submit" class="btn est__send"><span class="est__send-label">Send request</span> <span aria-hidden="true">→</span></button>
+              <div class="est__fail" role="alert" hidden>
+                <p class="est__fail-text">We couldn't send your request.</p>
+                <p class="est__muted">Try again, or call us: <span class="est__phone">[phone placeholder]</span></p>
+                <button type="button" class="est__retry">Try again</button>
+              </div>
+            </form>
+
+            <div class="est__sent" role="status" tabindex="-1" hidden>
+              <span class="est__dot"></span>
+              <p><strong>Request sent.</strong> We'll confirm within 24 hours.</p>
+            </div>
           </div>
         </aside>
       </div>
