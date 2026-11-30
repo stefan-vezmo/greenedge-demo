@@ -134,36 +134,83 @@
       <h2 id="how-title" class="how__title">Three steps.<br>No site visit.</h2>
     </div>
 
-    <ol class="steps">
-      <li class="step">
-        <span class="step__num" aria-hidden="true">01</span>
-        <div class="step__body">
-          <p class="mono step__meta">Step 01 · ~5 sec</p>
-          <h3 class="step__title">Find your address</h3>
-          <p class="step__text">Type your street. We pull up the latest aerial view of your block.</p>
+    <div class="how__body">
+      <!-- Desktop: steps scroll past a pinned card. Phones: stacked cards,
+           each with its own copy of the visual (cloned in how.js). -->
+      <ol class="how__steps">
+        <li class="hstep" data-step="1">
+          <div class="hstep__viz" aria-hidden="true"></div>
+          <div class="hstep__text">
+            <p class="mono hstep__label">Step 1</p>
+            <h3 class="hstep__title">Find your address</h3>
+            <p class="hstep__desc">Type your street. We pull up the latest aerial view of your block.</p>
+          </div>
+        </li>
+        <li class="hstep" data-step="2">
+          <div class="hstep__viz" aria-hidden="true"></div>
+          <div class="hstep__text">
+            <p class="mono hstep__label">Step 2</p>
+            <h3 class="hstep__title">Outline your lawn</h3>
+            <p class="hstep__desc">Tap around the grass you want cut. Front, back, nature strip: every square metre counts.</p>
+          </div>
+        </li>
+        <li class="hstep" data-step="3">
+          <div class="hstep__viz" aria-hidden="true"></div>
+          <div class="hstep__text">
+            <p class="mono hstep__label">Step 3</p>
+            <h3 class="hstep__title">Get your price</h3>
+            <p class="hstep__desc">A fixed price per mow, based on real area. No guesswork, no &ldquo;we'll see when we get there&rdquo;.</p>
+          </div>
+        </li>
+      </ol>
+
+      <div class="how__visual" aria-hidden="true">
+        <!-- Visual card. Default markup = finished state (step 3), so it reads
+             fine without JS; how.js rewinds it and plays it per step. -->
+        <div class="viz">
+          <svg class="viz__svg" viewBox="40 0 1280 1024" preserveAspectRatio="xMidYMid slice">
+            <g class="viz__cam">
+              <image href="images/hero-new.png" width="1536" height="1024" preserveAspectRatio="none"/>
+              <g class="viz__lawn">
+              <path class="viz__fill" d="M116 182L150 150L238 130L250 98L690 96L738 135L778 150L778 897L410 895L300 892L246 876L238 834L160 836L138 802L96 756Z"/>
+              <path class="viz__stroke" pathLength="100" d="M116 182L150 150L238 130L250 98L690 96L738 135L778 150L778 897L410 895L300 892L246 876L238 834L160 836L138 802L96 756Z"/>
+              <path class="viz__fill" d="M1018 658L1136 658L1138 868L1045 868L1040 912L1022 912Z"/>
+              <path class="viz__stroke" pathLength="100" d="M1018 658L1136 658L1138 868L1045 868L1040 912L1022 912Z"/>
+              <path class="viz__fill" d="M1184 634L1412 632L1460 640L1462 850L1418 852L1410 870L1186 870Z"/>
+              <path class="viz__stroke" pathLength="100" d="M1184 634L1412 632L1460 640L1462 850L1418 852L1410 870L1186 870Z"/>
+                <g class="viz__handles"></g>
+              </g>
+              <g class="viz__pin" transform="translate(1115 300)">
+                <circle class="viz__pin-ring" r="34"/>
+                <circle class="viz__pin-dot" r="12"/>
+              </g>
+            </g>
+          </svg>
+          <div class="viz__shade"></div>
+
+          <div class="viz__search">
+            <svg class="viz__icon" viewBox="0 0 24 24" width="18" height="18"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+            <span class="viz__query">14 Elm Street</span><span class="viz__caret"></span>
+          </div>
+
+          <div class="viz__meter">
+            <span class="mono">Measured area</span>
+            <b><span class="viz__count">210</span> m²</b>
+          </div>
+
+          <div class="viz__price">
+            <span class="mono viz__demo">Demo price</span>
+            <p class="viz__price-main">210 m² · €38 <span>per mow</span></p>
+            <span class="btn viz__btn">Book this mow <span>→</span></span>
+          </div>
         </div>
-      </li>
-      <li class="step">
-        <span class="step__num" aria-hidden="true">02</span>
-        <div class="step__body">
-          <p class="mono step__meta">Step 02 · ~20 sec</p>
-          <h3 class="step__title">Outline your lawn</h3>
-          <p class="step__text">Tap around the grass you want cut. Front, back, nature strip: every square metre counts.</p>
-        </div>
-      </li>
-      <li class="step">
-        <span class="step__num" aria-hidden="true">03</span>
-        <div class="step__body">
-          <p class="mono step__meta">Step 03 · instant</p>
-          <h3 class="step__title">Get your price</h3>
-          <p class="step__text">A fixed price per mow, based on real area. No guesswork, no &ldquo;we'll see when we get there&rdquo;.</p>
-        </div>
-      </li>
-    </ol>
+      </div>
+    </div>
   </section>
 
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js" defer></script>
   <script src="main.js" defer></script>
+  <script src="how.js" defer></script>
 </body>
 </html>

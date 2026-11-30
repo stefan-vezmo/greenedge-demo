@@ -183,24 +183,12 @@
       { opacity: 1, scale: 1, duration: 0.2, ease: 'power2.out' }, 0.68)
     .to({}, { duration: 0.12 }); // short hold before unpinning
 
-  // Gentle fade-up for the steps section
-  gsap.utils.toArray('.step').forEach((step, i) => {
-    gsap.from(step, {
-      opacity: 0,
-      y: 40,
-      duration: 0.9,
-      delay: i * 0.08,
-      ease: 'power3.out',
-      scrollTrigger: { trigger: step, start: 'top 85%', once: true },
-    });
-  });
-
   // If the user switches reduced-motion on mid-session, drop the effect.
   reduceMotion.addEventListener('change', (e) => {
     if (e.matches) {
-      ScrollTrigger.getAll().forEach((t) => t.kill());
+      if (tl.scrollTrigger) tl.scrollTrigger.kill(); // hero only; how.js handles its own
       tl.progress(0).kill();
-      gsap.set('.step, .media', { clearProps: 'all' });
+      gsap.set('.media', { clearProps: 'all' });
       root.classList.add('is-static');
     }
   });
