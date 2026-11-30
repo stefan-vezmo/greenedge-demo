@@ -1301,9 +1301,169 @@ gmp-place-autocomplete::part(prediction-item-icon) { color: var(--muted); }
 .est__notify { margin: 4px 0 0; font-size: 14px; font-weight: 600; color: var(--lime); }
 
 .est__zones { list-style: none; margin: 0; padding: 0; }
+.est__zone {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 15px;
+}
+.est__zone-name { flex: 1; min-width: 0; }
+.est__zone-name b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.est__swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: rgba(198, 244, 50, 0.25);
+  border: 1.5px solid var(--lime);
+}
+.est__zone-del {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-right: -6px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: 400 20px/1 var(--sans);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.est__zone-del:hover { color: var(--fg); background: rgba(255, 255, 255, 0.06); }
+.est__zone-del:focus-visible { outline: 2px solid var(--lime); outline-offset: 0; }
+
+.est__total {
+  display: flex;
+  align-items: baseline;
+  padding-top: 10px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.est__total b {
+  margin-left: auto;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--lime);
+  font-variant-numeric: tabular-nums;
+}
+.est__total[hidden], .est__zones-empty[hidden] { display: none; }
+
+/* ---------- drawing UI over the map ---------- */
+.est__hint {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 128px); /* clear of the zoom buttons (top right) */
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(var(--forest), 0.82);
+  -webkit-backdrop-filter: blur(6px);
+          backdrop-filter: blur(6px);
+  border: 1px solid rgba(198, 244, 50, 0.35);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  pointer-events: none;
+}
+
+.est__tools {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+}
+.est__tool {
+  flex: none;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(20, 22, 18, 0.92);
+  -webkit-backdrop-filter: blur(6px);
+          backdrop-filter: blur(6px);
+  color: var(--fg);
+  font: 600 14px/1 var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.8);
+  transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
+}
+.est__tool:hover:not(:disabled) { background: rgba(36, 40, 33, 0.95); }
+.est__tool--primary { background: var(--lime); border-color: var(--lime); color: var(--bg); }
+.est__tool--primary:hover:not(:disabled) { background: var(--lime); transform: translateY(-1px); }
+.est__tool:disabled { opacity: 0.45; cursor: default; }
+.est__tool:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+.est__hint[hidden], .est__tools[hidden], .est__tool[hidden] { display: none; }
+
+/* corner handles: dark square, lime border, like the hero. The marker's
+   bottom edge sits on the point, so shift down by half to centre it. */
+.est-handle {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  transform: translateY(50%);
+}
+.est-handle span {
+  width: 10px;
+  height: 10px;
+  background: rgb(var(--forest));
+  border: 1.5px solid var(--lime);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+.est-handle--draft { pointer-events: none; } /* taps go to the map */
+.est-handle--first.is-closable span { background: var(--lime); transform: scale(1.4); box-shadow: 0 0 0 5px rgba(198, 244, 50, 0.25); }
+.est-handle--edit { cursor: grab; }
+.est-handle--edit:hover span { transform: scale(1.3); }
+.est__app.is-drawing .est-handle--edit { pointer-events: none; cursor: default; }
+
+/* on-map zone label, like the hero's survey notes */
+.est-tag {
+  transform: translateY(50%);
+  padding: 6px 8px;
+  background: rgba(var(--forest), 0.78);
+  -webkit-backdrop-filter: blur(4px);
+          backdrop-filter: blur(4px);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: var(--fg);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.est-tag__area {
+  display: block;
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--lime);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  .est__tools { bottom: 12px; gap: 6px; }
+  .est__tool { min-height: 40px; padding: 0 13px; font-size: 13px; }
+}
 
 /* ---------- the dropped pin ---------- */
-.est-pin { width: 36px; height: 46px; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55)); }
+.est-pin { width: 36px; height: 46px; pointer-events: none; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55)); }
 .est-pin svg { display: block; }
 .est-pin__body { fill: var(--lime); stroke: #141612; stroke-width: 1.5; }
 .est-pin__hole { fill: #141612; }
@@ -1355,8 +1515,8 @@ html:not(.js) .est__map-wrap { height: auto; min-height: 260px; }
   .est__sub { font-size: 16px; }
 }
 
-@media (max-width: 380px) {
-  .est__mode { display: none; }
+@media (max-width: 767px) {
+  .est__mode { display: none; } /* the search field needs the room */
 }
 
 @media (prefers-reduced-motion: reduce) {

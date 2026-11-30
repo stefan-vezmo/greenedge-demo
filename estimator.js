@@ -1,4 +1,5 @@
-/* GreenEdge — estimator, stage 1: find the address, check the service area.
+/* GreenEdge — estimator
+   Stage 1: find the address, check the service area.
    1. As the section nears the screen: fetch the Maps key from /api/config
       (a Vercel function; the key is never in the repo), then load the Maps
       JavaScript API with libraries=places,geometry. Any failure (no key,
@@ -8,8 +9,17 @@
       restricted to Australia and biased to Melbourne.
    3. On select: the camera flies to the house (satellite, tilt 0, zoom 20),
       a lime pin drops, and we check the distance to the Melbourne CBD.
-   Stage 2 hooks: section[data-stage] is "outline" (in area) or "outside",
-   and an "estimator:address" event carries { address, location, inside }. */
+   Stage 2: drawing the lawn (only inside the service area).
+   4. "Draw zone" on the map starts a zone: each tap/click on the map adds a
+      corner (map click events, so one finger still scrolls the page and two
+      fingers move the map: cooperative gestures). Tapping the first corner
+      or "Finish zone" closes it (3+ corners). Zoom is locked to 19–21 while
+      drawing. The area (spherical.computeArea) shows live on the map.
+   5. Finished zones are listed in the panel with a delete button and a lime
+      total; their corners can be dragged and the areas update live.
+   Hooks for later stages: section[data-stage] ("outline" / "outside"), and
+   the events "estimator:address" { address, location, inside, distance }
+   and "estimator:zones" { zones: [{ area, path }], total }. */
 
 (function () {
   const section = document.getElementById('estimator');
@@ -20,15 +30,24 @@
   const mapEl = section.querySelector('.est__map');
   const addressEl = section.querySelector('.est__address');
   const areaEl = section.querySelector('.est__area');
+  const hintEl = section.querySelector('.est__hint');
+  const toolsEl = section.querySelector('.est__tools');
+  const tool = (act) => toolsEl.querySelector(`[data-act="${act}"]`);
+  const zonesList = section.querySelector('.est__zones');
+  const zonesEmpty = section.querySelector('.est__zones-empty');
+  const totalEl = section.querySelector('.est__total');
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const MELBOURNE = { lat: -37.8136, lng: 144.9631 };
   const SERVICE_RADIUS_M = 40000;
   const HOUSE_ZOOM = 20;
+  const DRAW_ZOOM = { min: 19, max: 21 };
+  const CLOSE_PX = 18; // a tap this close to the first corner closes the zone
   // Advanced markers need a map ID. DEMO_MAP_ID is Google's testing ID;
   // swap in a real one from Cloud Console (Map Management) for production.
   const MAP_ID = 'DEMO_MAP_ID';
   const LOAD_TIMEOUT_MS = 15000;
+  const LIME = '#c6f432';
 
   // ---------- hero CTA: smooth scroll (the phone bar's CTA is handled in how.js) ----------
   document.querySelectorAll('.hero a[href="#estimator"]').forEach((a) => {
@@ -44,7 +63,7 @@
     if (failed) return;
     failed = true;
     console.warn('[estimator] map unavailable:', reason);
-    app.classList.remove('is-loading', 'is-ready');
+    app.classList.remove('is-loading', 'is-ready', 'is-drawing');
     app.classList.add('is-failed');
   }
 
@@ -95,7 +114,7 @@
   }
 
   // ---------- the app ----------
-  function build({ Map, RenderingType }, { AdvancedMarkerElement }, { PlaceAutocompleteElement }, { spherical }) {
+  function build({ Map, RenderingType, Polygon, Polyline }, { AdvancedMarkerElement }, { PlaceAutocompleteElement }, { spherical }) {
     const map = new Map(mapEl, {
       center: MELBOURNE,
       zoom: 11,
@@ -106,8 +125,9 @@
       heading: 0,
       disableDefaultUI: true, // no pegman, map type, fullscreen, camera control…
       zoomControl: true,      // …but keep the zoom buttons
+      zoomControlOptions: { position: google.maps.ControlPosition.RIGHT_TOP }, // drawing tools sit at the bottom
       clickableIcons: false,
-      gestureHandling: 'cooperative', // one finger still scrolls the page on phones
+      gestureHandling: 'cooperative', // one finger scrolls the page, two move the map; taps still click
     });
 
     // address search
@@ -115,7 +135,7 @@
       includedRegionCodes: ['au'],
       locationBias: { center: MELBOURNE, radius: 50000 },
     });
-    ac.setAttribute('placeholder', 'Start typing your street address');
+    ac.setAttribute('placeholder', 'Your street address');
     ac.setAttribute('aria-label', 'Your street address');
     searchSlot.replaceChildren(ac);
 
@@ -140,7 +160,9 @@
     app.classList.add('is-ready');
 
     let pin = null;
-    let seq = 0; // newest selection wins if several are made quickly
+    let house = null;    // the chosen address, { lat, lng }
+    let inArea = false;  // drawing is only possible inside the service area
+    let seq = 0;         // newest selection wins if several are made quickly
     let flyRaf = 0;
     let flyDone = null;
 
@@ -153,6 +175,12 @@
       const target = { lat: loc.lat(), lng: loc.lng() };
       const address = tidy(place.formattedAddress || place.displayName || '');
 
+      // a new address starts over: zones belong to the previous one
+      clearDrawing();
+      inArea = false;
+      house = target;
+      syncTools();
+
       addressEl.textContent = address;
       addressEl.classList.remove('is-empty');
       showNote('Checking…');
@@ -164,12 +192,13 @@
       pin = new AdvancedMarkerElement({ map, position: target, content: pinElement(), title: address });
 
       const distance = spherical.computeDistanceBetween(target, MELBOURNE);
-      const inside = distance <= SERVICE_RADIUS_M;
-      renderArea(inside, distance);
-      section.dataset.stage = inside ? 'outline' : 'outside';
+      inArea = distance <= SERVICE_RADIUS_M;
+      renderArea(inArea, distance);
+      section.dataset.stage = inArea ? 'outline' : 'outside';
+      syncTools();
       section.dispatchEvent(new CustomEvent('estimator:address', {
         bubbles: true,
-        detail: { address, location: target, inside, distance },
+        detail: { address, location: target, inside: inArea, distance },
       }));
     }
 
@@ -218,14 +247,286 @@
       flyRaf = 0;
       if (flyDone) { const done = flyDone; flyDone = null; done(); }
     }
+
+    // =====================================================================
+    // Stage 2: drawing zones
+    // =====================================================================
+    const zones = [];  // { points, polygon, handles, label, li }
+    let draft = null;  // the zone being drawn: { points, handles, line, fill, rubber, label }
+
+    const shapeStyle = { strokeColor: LIME, strokeOpacity: 1, strokeWeight: 2, fillColor: LIME, fillOpacity: 0.15, clickable: false };
+    const toLit = (ll) => (typeof ll.lat === 'function' ? { lat: ll.lat(), lng: ll.lng() } : { lat: ll.lat, lng: ll.lng });
+    const areaOf = (pts) => (pts.length >= 3 ? spherical.computeArea(pts) : 0);
+    const centroid = (pts) => ({
+      lat: pts.reduce((s, p) => s + p.lat, 0) / pts.length,
+      lng: pts.reduce((s, p) => s + p.lng, 0) / pts.length,
+    });
+    const nearPx = (a, b, px) => {
+      const mPerPx = (156543.03392 * Math.cos((a.lat * Math.PI) / 180)) / Math.pow(2, map.getZoom());
+      return spherical.computeDistanceBetween(a, b) < px * mPerPx;
+    };
+
+    // -- map clicks add corners; mouse users also get a guide line to the cursor
+    map.addListener('click', (e) => { if (draft && e.latLng) addPoint(toLit(e.latLng)); });
+    map.addListener('mousemove', (e) => {
+      if (!draft || !draft.points.length || !e.latLng) return;
+      draft.rubber.setPath([draft.points[draft.points.length - 1], e.latLng]);
+    });
+    map.addListener('mouseout', () => { if (draft) draft.rubber.setPath([]); });
+
+    // -- tools over the map
+    tool('draw').addEventListener('click', startDraw);
+    tool('undo').addEventListener('click', undoPoint);
+    tool('cancel').addEventListener('click', cancelDraw);
+    tool('finish').addEventListener('click', finishDraw);
+    document.addEventListener('keydown', (e) => {
+      if (!draft) return;
+      const t = e.target;
+      if (t && t.closest && t.closest('input, textarea, gmp-place-autocomplete')) return;
+      if (e.key === 'Escape') { e.preventDefault(); cancelDraw(); }
+      else if (e.key === 'Enter' && draft.points.length >= 3) { e.preventDefault(); finishDraw(); }
+      else if ((e.key === 'z' || e.key === 'Z') && (e.metaKey || e.ctrlKey)) { e.preventDefault(); undoPoint(); }
+    });
+
+    function startDraw() {
+      if (!inArea || draft) return;
+      draft = {
+        points: [],
+        handles: [],
+        line: new Polyline({ map, path: [], ...shapeStyle, zIndex: 3 }),
+        fill: new Polygon({ map, paths: [], ...shapeStyle, strokeOpacity: 0, zIndex: 2 }),
+        rubber: new Polyline({ map, path: [], strokeColor: LIME, strokeOpacity: 0.5, strokeWeight: 1.5, clickable: false, zIndex: 3 }),
+        label: new AdvancedMarkerElement({ content: tagElement(), zIndex: 20 }),
+      };
+      app.classList.add('is-drawing');
+      zones.forEach((z) => z.handles.forEach((h) => { h.gmpDraggable = false; }));
+      lockZoom(true);
+      renderDraft();
+      syncTools();
+      // keyboard users land on the next useful control
+      if (document.activeElement === tool('draw')) tool('cancel').focus();
+    }
+
+    function addPoint(p) {
+      // tapping the first corner closes the zone
+      if (draft.points.length >= 3 && nearPx(p, draft.points[0], CLOSE_PX)) { finishDraw(); return; }
+      draft.points.push(p);
+      const first = draft.points.length === 1;
+      draft.handles.push(new AdvancedMarkerElement({
+        map,
+        position: p,
+        content: handleElement(first ? 'est-handle--draft est-handle--first' : 'est-handle--draft'),
+        zIndex: first ? 12 : 11,
+      }));
+      renderDraft();
+    }
+
+    function undoPoint() {
+      if (!draft || !draft.points.length) return;
+      draft.points.pop();
+      draft.handles.pop().map = null;
+      draft.rubber.setPath([]);
+      renderDraft();
+    }
+
+    function finishDraw() {
+      if (!draft || draft.points.length < 3) return;
+      const pts = draft.points.slice();
+      teardownDraft();
+      addZone(pts);
+      endDraw();
+    }
+
+    function cancelDraw() {
+      if (!draft) return;
+      teardownDraft();
+      endDraw();
+    }
+
+    function teardownDraft() {
+      draft.handles.forEach((h) => { h.map = null; });
+      draft.line.setMap(null);
+      draft.fill.setMap(null);
+      draft.rubber.setMap(null);
+      draft.label.map = null;
+      draft = null;
+    }
+
+    function endDraw() {
+      const hadFocus = toolsEl.contains(document.activeElement);
+      app.classList.remove('is-drawing');
+      zones.forEach((z) => z.handles.forEach((h) => { h.gmpDraggable = true; }));
+      lockZoom(false);
+      syncTools();
+      if (hadFocus) tool('draw').focus();
+    }
+
+    function renderDraft() {
+      const pts = draft.points;
+      draft.line.setPath(pts);
+      draft.fill.setPaths(pts.length >= 3 ? [pts] : []);
+      if (pts.length >= 3) {
+        draft.label.position = centroid(pts);
+        draft.label.map = map;
+        setTag(draft.label.content, zones.length + 1, areaOf(pts));
+      } else {
+        draft.label.map = null;
+      }
+      if (draft.handles[0]) draft.handles[0].content.classList.toggle('is-closable', pts.length >= 3);
+      tool('undo').disabled = pts.length === 0;
+      tool('finish').disabled = pts.length < 3;
+      hintEl.textContent = pts.length >= 3
+        ? 'Tap the first corner or Finish zone to close it'
+        : 'Tap each corner of your lawn';
+    }
+
+    // While drawing, zoom stays at 19–21 so corners land precisely.
+    function lockZoom(on) {
+      if (on) {
+        const z = map.getZoom();
+        if (z < DRAW_ZOOM.min || z > DRAW_ZOOM.max) {
+          map.moveCamera({
+            center: z < DRAW_ZOOM.min && house ? house : map.getCenter(),
+            zoom: Math.min(DRAW_ZOOM.max, Math.max(DRAW_ZOOM.min, z)),
+          });
+        }
+        map.setOptions({ minZoom: DRAW_ZOOM.min, maxZoom: DRAW_ZOOM.max, disableDoubleClickZoom: true });
+      } else {
+        map.setOptions({ minZoom: null, maxZoom: null, disableDoubleClickZoom: false });
+      }
+    }
+
+    // -- finished zones
+    function addZone(points) {
+      const zone = {
+        points,
+        polygon: new Polygon({ map, paths: [points], ...shapeStyle, zIndex: 2 }),
+        handles: [],
+        label: new AdvancedMarkerElement({ map, position: centroid(points), content: tagElement(), zIndex: 20 }),
+        li: null,
+      };
+      points.forEach((p, i) => {
+        const h = new AdvancedMarkerElement({
+          map,
+          position: p,
+          content: handleElement('est-handle--edit'),
+          gmpDraggable: true,
+          zIndex: 10,
+          title: 'Drag to adjust',
+        });
+        const move = (e) => {
+          const ll = e && e.latLng ? e.latLng : h.position;
+          if (!ll) return;
+          zone.points[i] = toLit(ll);
+          updateZone(zone);
+        };
+        h.addListener('drag', move);
+        h.addListener('dragend', move);
+        zone.handles.push(h);
+      });
+      zones.push(zone);
+      renderList();
+    }
+
+    function removeZone(zone) {
+      zone.polygon.setMap(null);
+      zone.handles.forEach((h) => { h.map = null; });
+      zone.label.map = null;
+      zones.splice(zones.indexOf(zone), 1);
+      renderList();
+    }
+
+    function clearDrawing() {
+      if (draft) { teardownDraft(); endDraw(); }
+      zones.slice().forEach(removeZone);
+    }
+
+    function updateZone(zone) {
+      zone.polygon.setPaths([zone.points]);
+      zone.label.position = centroid(zone.points);
+      updateAreas();
+    }
+
+    // -- side panel
+    function renderList() {
+      zonesList.replaceChildren(...zones.map((zone, i) => {
+        const li = el('li', 'est__zone');
+        const name = el('span', 'est__zone-name');
+        name.append(`Zone ${i + 1} · `, el('b'));
+        const del = el('button', 'est__zone-del', '×');
+        del.type = 'button';
+        del.setAttribute('aria-label', `Delete zone ${i + 1}`);
+        del.addEventListener('click', () => {
+          const next = zones[i + 1] || zones[i - 1];
+          removeZone(zone);
+          // keep focus in the list (or on the draw button) after deleting
+          (next && next.li ? next.li.querySelector('button') : tool('draw')).focus();
+        });
+        li.append(el('span', 'est__swatch'), name, del);
+        zone.li = li;
+        return li;
+      }));
+      updateAreas();
+      syncTools();
+    }
+
+    function updateAreas() {
+      let total = 0;
+      zones.forEach((zone, i) => {
+        const a = areaOf(zone.points);
+        total += a;
+        zone.li.querySelector('b').textContent = m2(a);
+        setTag(zone.label.content, i + 1, a);
+      });
+      if (draft && draft.points.length >= 3) setTag(draft.label.content, zones.length + 1, areaOf(draft.points));
+      zonesEmpty.hidden = zones.length > 0;
+      totalEl.hidden = zones.length === 0;
+      totalEl.querySelector('b').textContent = m2(total);
+      section.dispatchEvent(new CustomEvent('estimator:zones', {
+        bubbles: true,
+        detail: { zones: zones.map((z) => ({ area: areaOf(z.points), path: z.points.slice() })), total },
+      }));
+    }
+
+    // which tools show: "Draw zone" when idle inside the area; undo / cancel / finish while drawing
+    function syncTools() {
+      const drawing = !!draft;
+      toolsEl.hidden = !inArea && !drawing;
+      hintEl.hidden = !drawing;
+      tool('draw').hidden = drawing || !inArea;
+      tool('draw').textContent = zones.length ? 'Draw another zone' : 'Draw zone';
+      ['undo', 'cancel', 'finish'].forEach((a) => { tool(a).hidden = !drawing; });
+    }
   }
 
-  // ---------- panel ----------
+  // ---------- small DOM helpers ----------
   function el(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
     if (text != null) n.textContent = text;
     return n;
+  }
+
+  function m2(a) {
+    return Math.round(a).toLocaleString('en-AU') + ' m²';
+  }
+
+  // square corner handle, like the hero's (hit area bigger than the square)
+  function handleElement(cls) {
+    const n = el('div', 'est-handle ' + cls);
+    n.append(el('span'));
+    return n;
+  }
+
+  // on-map label: "ZONE 2" + area in lime
+  function tagElement() {
+    const n = el('div', 'est-tag');
+    n.append(el('span', 'est-tag__name'), el('b', 'est-tag__area'));
+    return n;
+  }
+  function setTag(node, n, a) {
+    node.querySelector('.est-tag__name').textContent = 'Zone ' + n;
+    node.querySelector('.est-tag__area').textContent = m2(a);
   }
 
   function showNote(text) {
@@ -242,12 +543,13 @@
       body.append(p);
     } else {
       const km = Math.round(distance / 1000);
+      const p = el('p', 'est__result-text');
+      p.append(el('strong', null, "We don't mow there yet"));
       body.append(
-        el('p', 'est__result-text', null),
+        p,
         el('p', 'est__muted', `About ${km} km from the CBD. We cover ${SERVICE_RADIUS_M / 1000} km for now.`),
         el('p', 'est__notify', 'Notify me'),
       );
-      body.firstChild.append(el('strong', null, "We don't mow there yet"));
     }
     areaEl.replaceChildren(row);
   }

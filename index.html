@@ -274,6 +274,14 @@
       <div class="est__main">
         <div class="est__map-wrap">
           <div class="est__map"></div>
+          <!-- drawing UI (estimator.js toggles these) -->
+          <p class="est__hint" hidden>Tap each corner of your lawn</p>
+          <div class="est__tools" hidden>
+            <button type="button" class="est__tool est__tool--primary" data-act="draw" hidden>Draw zone</button>
+            <button type="button" class="est__tool" data-act="undo" hidden>Undo point</button>
+            <button type="button" class="est__tool" data-act="cancel" hidden>Cancel</button>
+            <button type="button" class="est__tool est__tool--primary" data-act="finish" hidden>Finish zone</button>
+          </div>
           <div class="est__fallback" role="alert">
             <p class="est__fallback-title">The map couldn't load.</p>
             <!-- TODO: replace with <a href="tel:+61…">(03) …</a> -->
@@ -292,8 +300,9 @@
           </div>
           <div class="est__block est__block--zones">
             <p class="mono est__label">Zones</p>
-            <p class="est__muted">Outline your lawn to add zones.</p>
+            <p class="est__muted est__zones-empty">Outline your lawn to add zones.</p>
             <ul class="est__zones"></ul>
+            <div class="est__total" hidden>Total<b>0 m²</b></div>
           </div>
         </aside>
       </div>
