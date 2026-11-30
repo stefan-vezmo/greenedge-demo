@@ -1,13 +1,13 @@
 /* GreenEdge — "How it works"
-   One visual card (.viz) with three states, built as a single GSAP timeline
-   with labels s1 / s2 / s3:
-     s1  the search bar types "14 Elm Street", the photo zooms onto the house
-     s2  the lawn outlines draw themselves, the counter runs 0 → 210 m²
-     s3  the price card slides up
-   Desktop (≥ 768px): the card is pinned while the steps scroll past; the
-   active step tweens the timeline to its label, so scrolling back up plays
-   everything in reverse.
-   Phones: no pinning. Each step gets its own copy of the card, which plays
+   The estimator app (.app) has three states, built as one GSAP timeline with
+   labels s1 / s2 / s3:
+     s1  the search bar types "14 Elm Street", the map zooms onto the house
+     s2  the lawn outlines draw, the Zones panel fills in and counts to 210 m²
+     s3  the price block appears at the bottom of the panel
+   Desktop (≥ 768px): the whole section is pinned for ~80vh of scroll per
+   step; scroll progress picks the active step and the timeline tweens to its
+   label, so scrolling back up plays everything in reverse.
+   Phones: no pinning. Each step gets its own copy of the app, which plays
    just its own state when it scrolls into view. */
 
 (function () {
@@ -15,17 +15,17 @@
   if (!section) return;
 
   const steps = [...section.querySelectorAll('.hstep')];
-  const mainViz = section.querySelector('.how__visual .viz');
+  const mainApp = section.querySelector('.how__visual .app');
   const QUERY = '14 Elm Street';
-  const AREA = 210;
-  const VB_W = 1280; // viewBox width of the card's SVG
   const HOUSE = '1115 300'; // zoom target, photo pixels
+  const STEP_VH = 0.8;      // scroll per step while pinned
 
   // ---------- handles + constant on-screen line widths ----------
-  function prepViz(viz) {
-    const svg = viz.querySelector('.viz__svg');
-    const handles = viz.querySelector('.viz__handles');
-    const strokes = [...viz.querySelectorAll('.viz__stroke')];
+  function prepApp(app) {
+    const svg = app.querySelector('.app__svg');
+    const vb = svg.viewBox.baseVal;
+    const handles = app.querySelector('.app__handles');
+    const strokes = [...app.querySelectorAll('.app__stroke')];
     handles.replaceChildren();
     strokes.forEach((p) => {
       p.getAttribute('d').match(/[\d.]+\s+[\d.]+/g).forEach((pt) => {
@@ -36,11 +36,11 @@
       });
     });
     const size = () => {
-      const s = svg.clientWidth / VB_W;
+      const s = Math.max(svg.clientWidth / vb.width, svg.clientHeight / vb.height); // slice
       if (!s) return;
       const u = 1 / s;
       strokes.forEach((p) => p.setAttribute('stroke-width', 2.5 * u));
-      const hs = 8 * u;
+      const hs = 7 * u;
       handles.querySelectorAll('rect').forEach((r) => {
         r.setAttribute('x', r.dataset.x - hs / 2);
         r.setAttribute('y', r.dataset.y - hs / 2);
@@ -53,14 +53,14 @@
     if (window.ResizeObserver) new ResizeObserver(size).observe(svg);
   }
 
-  prepViz(mainViz);
+  prepApp(mainApp);
 
-  // Without GSAP: every card simply shows the finished state.
+  // Without GSAP: every copy simply shows the finished state.
   if (!window.gsap || !window.ScrollTrigger) {
     steps.forEach((step) => {
-      const v = mainViz.cloneNode(true);
-      step.querySelector('.hstep__viz').appendChild(v);
-      prepViz(v);
+      const a = mainApp.cloneNode(true);
+      step.querySelector('.hstep__viz').appendChild(a);
+      prepApp(a);
     });
     return;
   }
@@ -68,99 +68,121 @@
   gsap.registerPlugin(ScrollTrigger);
 
   // ---------- the three states as one labelled timeline ----------
-  function buildTimeline(viz) {
-    const q = (s) => viz.querySelector(s);
-    const qa = (s) => viz.querySelectorAll(s);
-    const cam = q('.viz__cam');
-    const query = q('.viz__query');
-    const count = q('.viz__count');
-    const pin = q('.viz__pin');
-    const meter = q('.viz__meter');
-    const price = q('.viz__price');
-    const strokes = qa('.viz__stroke');
-    const fills = qa('.viz__fill');
-    const rects = qa('.viz__handles rect');
+  function buildTimeline(app) {
+    const q = (s) => app.querySelector(s);
+    const qa = (s) => [...app.querySelectorAll(s)];
+    const cam = q('.app__cam');
+    const query = q('.app__query');
+    const pin = q('.app__pin');
+    const empty = q('.app__empty');
+    const zones = qa('.app__zone');
+    const total = q('.app__total');
+    const price = q('.app__price');
+    const strokes = qa('.app__stroke');
+    const fills = qa('.app__fill');
+    const rects = qa('.app__handles rect');
+    const nums = qa('.app__n'); // back lawn, front lawns, total
 
     const typed = { n: 0 };
-    const area = { v: 0 };
     const showQuery = () => { query.textContent = QUERY.slice(0, Math.round(typed.n)); };
-    const showCount = () => { count.textContent = Math.round(area.v); };
+    const counters = nums.map((el) => {
+      const c = { v: 0, to: +el.dataset.to };
+      c.show = () => { el.textContent = Math.round(c.v); };
+      return c;
+    });
 
-    // state 0: empty search, plain photo
+    // state 0: empty search, overview map, empty Zones panel
     gsap.set(cam, { scale: 1, svgOrigin: HOUSE });
     gsap.set(pin, { opacity: 0, scale: 0.4, transformOrigin: '50% 50%' });
     gsap.set(strokes, { strokeDashoffset: 100 });
     gsap.set([fills, rects], { opacity: 0 });
-    gsap.set(meter, { autoAlpha: 0, y: 10 });
-    gsap.set(price, { autoAlpha: 0, yPercent: 120 });
+    gsap.set(empty, { autoAlpha: 1 });
+    gsap.set(zones, { autoAlpha: 0, x: -8 });
+    gsap.set(total, { opacity: 0.35 });
+    gsap.set(price, { autoAlpha: 0, y: 16 });
     showQuery();
-    showCount();
+    counters.forEach((c) => c.show());
+
+    const [cBack, cFront, cTotal] = counters;
+    const count = (c, dur) => ({ v: c.to, duration: dur, ease: 'power1.out', onUpdate: c.show });
 
     return gsap.timeline({ paused: true })
       // 1 · find your address
       .to(typed, { n: QUERY.length, duration: 1, ease: 'none', onUpdate: showQuery })
-      .to(cam, { scale: 1.3, svgOrigin: HOUSE, duration: 0.9, ease: 'power2.inOut' }, '+=0.1')
+      .to(cam, { scale: 1.6, svgOrigin: HOUSE, duration: 0.9, ease: 'power2.inOut' }, '+=0.1')
       .to(pin, { opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(2)' }, '-=0.3')
       .addLabel('s1')
-      // 2 · outline your lawn
+      // 2 · outline your lawn → zones fill in
       .to(pin, { opacity: 0, duration: 0.25 })
       .to(cam, { scale: 1, svgOrigin: HOUSE, duration: 0.7, ease: 'power2.inOut' }, '<')
-      .to(meter, { autoAlpha: 1, y: 0, duration: 0.35 }, '-=0.2')
-      .to(strokes, { strokeDashoffset: 0, duration: 1.2, ease: 'power1.inOut', stagger: 0.15 }, '<')
-      .to(area, { v: AREA, duration: 1.4, ease: 'power1.out', onUpdate: showCount }, '<')
-      .to(fills, { opacity: 1, duration: 0.5 }, '-=0.5')
-      .to(rects, { opacity: 1, duration: 0.3, stagger: 0.015 }, '<')
+      .to(empty, { autoAlpha: 0, duration: 0.25 }, '<')
+      .to(strokes[0], { strokeDashoffset: 0, duration: 1.1, ease: 'power1.inOut' }, '-=0.1')
+      .to(zones[0], { autoAlpha: 1, x: 0, duration: 0.35 }, '<')
+      .to(cBack, count(cBack, 1.1), '<')
+      .to(total, { opacity: 1, duration: 0.3 }, '<')
+      .to(cTotal, count(cTotal, 1.7), '<')
+      .to(strokes.slice(1), { strokeDashoffset: 0, duration: 0.6, ease: 'power1.inOut', stagger: 0.1 }, '-=0.5')
+      .to(zones[1], { autoAlpha: 1, x: 0, duration: 0.35 }, '<')
+      .to(cFront, count(cFront, 0.6), '<')
+      .to(fills, { opacity: 1, duration: 0.4 }, '-=0.2')
+      .to(rects, { opacity: 1, duration: 0.25, stagger: 0.012 }, '<')
       .addLabel('s2')
       // 3 · get your price
-      .to(meter, { autoAlpha: 0, y: 10, duration: 0.3 })
-      .to(price, { autoAlpha: 1, yPercent: 0, duration: 0.6, ease: 'power3.out' }, '<')
+      .to(price, { autoAlpha: 1, y: 0, duration: 0.55, ease: 'power3.out' })
       .addLabel('s3');
   }
 
   const mm = gsap.matchMedia();
 
-  // ---------- desktop: pinned card, steps scroll past ----------
+  // ---------- desktop: pin the whole section ----------
   mm.add(
     { desktop: '(min-width: 768px)', reduce: '(prefers-reduced-motion: reduce)' },
     (ctx) => {
       if (!ctx.conditions.desktop) return;
       const reduce = ctx.conditions.reduce;
-      const tl = buildTimeline(mainViz);
+      const tl = buildTimeline(mainApp);
       let move;
+      let current = -1;
 
       section.classList.add('is-live');
+      section.style.setProperty('--p', 0);
 
-      const go = (label, active) => {
-        steps.forEach((s, k) => s.classList.toggle('is-active', k === active));
+      const setActive = (i) => steps.forEach((s, k) => s.classList.toggle('is-active', k === i));
+      const go = (label) => {
         if (move) move.kill();
-        if (reduce) tl.seek(label, false); // false: run onUpdate (typed text, counter)
+        if (reduce) tl.seek(label, false); // false: run onUpdate (typed text, counters)
         else move = tl.tweenTo(label);
       };
+      setActive(0);
 
       ScrollTrigger.create({
-        trigger: '.how__body',
+        trigger: section,
         start: 'top top',
-        end: 'bottom bottom',
-        pin: '.how__visual',
-        pinSpacing: false,
+        end: () => '+=' + Math.round(window.innerHeight * STEP_VH * steps.length),
+        pin: true,
+        anticipatePin: 1,
+        invalidateOnRefresh: true,
+        onUpdate: (self) => {
+          const p = self.progress;
+          section.style.setProperty('--p', p.toFixed(4));
+          const i = Math.min(steps.length - 1, Math.floor(p * steps.length));
+          if (i !== current && self.isActive) {
+            current = i;
+            setActive(i);
+            go('s' + (i + 1));
+          }
+        },
+        onEnter: (self) => {
+          if (current === -1) { current = 0; setActive(0); go('s1'); }
+        },
+        // scrolled back above the section: rewind to the empty app
+        onLeaveBack: () => { current = -1; setActive(0); go(0); },
       });
-
-      steps.forEach((step, i) => {
-        ScrollTrigger.create({
-          trigger: step,
-          start: 'top 55%',
-          end: 'bottom 55%',
-          onEnter: () => go('s' + (i + 1), i),
-          onEnterBack: () => go('s' + (i + 1), i),
-          // above the first step: rewind to the empty card
-          onLeaveBack: i === 0 ? () => go(0, 0) : undefined,
-        });
-      });
-      steps[0].classList.add('is-active');
 
       return () => {
         if (move) move.kill();
         section.classList.remove('is-live');
+        section.style.removeProperty('--p');
         steps.forEach((s) => s.classList.remove('is-active'));
         tl.progress(1).kill();
       };
@@ -175,23 +197,25 @@
       const reduce = ctx.conditions.reduce;
 
       const clones = steps.map((step, i) => {
-        const v = mainViz.cloneNode(true);
-        step.querySelector('.hstep__viz').appendChild(v);
-        prepViz(v);
-        const tl = buildTimeline(v);
+        const a = mainApp.cloneNode(true);
+        step.querySelector('.hstep__viz').appendChild(a);
+        // cards 1 and 2 never reach the price state: drop it so the panel stays compact
+        if (i < steps.length - 1) a.classList.add('app--no-price');
+        prepApp(a);
+        const tl = buildTimeline(a);
         const from = i === 0 ? 0 : 's' + i;
         const to = 's' + (i + 1);
         tl.seek(from, false);
         ScrollTrigger.create({
-          trigger: v,
+          trigger: a,
           start: 'top 80%',
           once: true,
           onEnter: () => (reduce ? tl.seek(to, false) : tl.tweenFromTo(from, to)),
         });
-        return v;
+        return a;
       });
 
-      return () => clones.forEach((v) => v.remove());
+      return () => clones.forEach((a) => a.remove());
     }
   );
 })();

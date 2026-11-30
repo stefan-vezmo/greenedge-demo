@@ -128,20 +128,31 @@
   </section>
 
   <!-- ============ HOW IT WORKS ============ -->
-  <section class="how" id="how" aria-labelledby="how-title">
-    <div class="how__head">
-      <p class="mono how__kicker">How it works</p>
-      <h2 id="how-title" class="how__title">Three steps.<br>No site visit.</h2>
-    </div>
+  <!-- shared SVG filter (kept in an always-rendered svg so every copy of the
+       map can use it, even when the desktop copy is display:none) -->
+  <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <filter id="map-tone" color-interpolation-filters="sRGB">
+      <feColorMatrix type="saturate" values="0.72"/>
+      <feComponentTransfer><feFuncR type="linear" slope="0.92"/><feFuncG type="linear" slope="0.92"/><feFuncB type="linear" slope="0.92"/></feComponentTransfer>
+    </filter>
+  </svg>
 
-    <div class="how__body">
-      <!-- Desktop: steps scroll past a pinned card. Phones: stacked cards,
-           each with its own copy of the visual (cloned in how.js). -->
-      <ol class="how__steps">
+  <section class="how" id="how" aria-labelledby="how-title">
+    <div class="how__left">
+      <div class="how__head">
+        <p class="mono how__kicker">How it works</p>
+        <h2 id="how-title" class="how__title">Three steps.<br>No site visit.</h2>
+      </div>
+
+      <!-- Desktop: the section pins and these highlight in turn.
+           Phones: stacked cards, each with its own copy of the app (how.js). -->
+      <div class="how__track">
+        <span class="how__progress" aria-hidden="true"></span>
+        <ol class="how__steps">
         <li class="hstep" data-step="1">
           <div class="hstep__viz" aria-hidden="true"></div>
           <div class="hstep__text">
-            <p class="mono hstep__label">Step 1</p>
+            <p class="mono hstep__label">01 / 03</p>
             <h3 class="hstep__title">Find your address</h3>
             <p class="hstep__desc">Type your street. We pull up the latest aerial view of your block.</p>
           </div>
@@ -149,7 +160,7 @@
         <li class="hstep" data-step="2">
           <div class="hstep__viz" aria-hidden="true"></div>
           <div class="hstep__text">
-            <p class="mono hstep__label">Step 2</p>
+            <p class="mono hstep__label">02 / 03</p>
             <h3 class="hstep__title">Outline your lawn</h3>
             <p class="hstep__desc">Tap around the grass you want cut. Front, back, nature strip: every square metre counts.</p>
           </div>
@@ -157,52 +168,73 @@
         <li class="hstep" data-step="3">
           <div class="hstep__viz" aria-hidden="true"></div>
           <div class="hstep__text">
-            <p class="mono hstep__label">Step 3</p>
+            <p class="mono hstep__label">03 / 03</p>
             <h3 class="hstep__title">Get your price</h3>
             <p class="hstep__desc">A fixed price per mow, based on real area. No guesswork, no &ldquo;we'll see when we get there&rdquo;.</p>
           </div>
         </li>
-      </ol>
+        </ol>
+      </div>
+    </div>
 
-      <div class="how__visual" aria-hidden="true">
-        <!-- Visual card. Default markup = finished state (step 3), so it reads
-             fine without JS; how.js rewinds it and plays it per step. -->
-        <div class="viz">
-          <svg class="viz__svg" viewBox="40 0 1280 1024" preserveAspectRatio="xMidYMid slice">
-            <g class="viz__cam">
-              <image href="images/hero-new.png" width="1536" height="1024" preserveAspectRatio="none"/>
-              <g class="viz__lawn">
-              <path class="viz__fill" d="M116 182L150 150L238 130L250 98L690 96L738 135L778 150L778 897L410 895L300 892L246 876L238 834L160 836L138 802L96 756Z"/>
-              <path class="viz__stroke" pathLength="100" d="M116 182L150 150L238 130L250 98L690 96L738 135L778 150L778 897L410 895L300 892L246 876L238 834L160 836L138 802L96 756Z"/>
-              <path class="viz__fill" d="M1018 658L1136 658L1138 868L1045 868L1040 912L1022 912Z"/>
-              <path class="viz__stroke" pathLength="100" d="M1018 658L1136 658L1138 868L1045 868L1040 912L1022 912Z"/>
-              <path class="viz__fill" d="M1184 634L1412 632L1460 640L1462 850L1418 852L1410 870L1186 870Z"/>
-              <path class="viz__stroke" pathLength="100" d="M1184 634L1412 632L1460 640L1462 850L1418 852L1410 870L1186 870Z"/>
-                <g class="viz__handles"></g>
+    <div class="how__visual" aria-hidden="true">
+      <!-- The estimator "app". Default markup = finished state (step 3), so it
+           reads fine without JS; how.js rewinds it and plays it per step. -->
+      <div class="app">
+        <div class="app__bar">
+          <div class="app__search">
+            <svg class="app__icon" viewBox="0 0 24 24" width="16" height="16"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+            <span class="app__query">14 Elm Street</span><span class="app__caret"></span>
+          </div>
+          <span class="mono app__mode">Satellite</span>
+        </div>
+
+        <div class="app__main">
+          <div class="app__map">
+            <svg class="app__svg" viewBox="70 20 1420 980" preserveAspectRatio="xMidYMid slice">
+              <g class="app__cam">
+                <image class="app__img" href="images/how-map.jpg" x="40" y="0" width="1480" height="1000" preserveAspectRatio="none" filter="url(#map-tone)"/>
+                <g class="app__lawn">
+                <path class="app__fill" d="M116 182L150 150L238 130L250 98L690 96L738 135L778 150L778 897L410 895L300 892L246 876L238 834L160 836L138 802L96 756Z"/>
+                <path class="app__stroke" pathLength="100" d="M116 182L150 150L238 130L250 98L690 96L738 135L778 150L778 897L410 895L300 892L246 876L238 834L160 836L138 802L96 756Z"/>
+                <path class="app__fill" d="M1018 658L1136 658L1138 868L1045 868L1040 912L1022 912Z"/>
+                <path class="app__stroke" pathLength="100" d="M1018 658L1136 658L1138 868L1045 868L1040 912L1022 912Z"/>
+                <path class="app__fill" d="M1184 634L1412 632L1460 640L1462 850L1418 852L1410 870L1186 870Z"/>
+                <path class="app__stroke" pathLength="100" d="M1184 634L1412 632L1460 640L1462 850L1418 852L1410 870L1186 870Z"/>
+                  <g class="app__handles"></g>
+                </g>
+                <g class="app__pin" transform="translate(1115 300)">
+                  <circle class="app__pin-ring" r="34"/>
+                  <circle class="app__pin-dot" r="12"/>
+                </g>
               </g>
-              <g class="viz__pin" transform="translate(1115 300)">
-                <circle class="viz__pin-ring" r="34"/>
-                <circle class="viz__pin-dot" r="12"/>
-              </g>
-            </g>
-          </svg>
-          <div class="viz__shade"></div>
+            </svg>
+            <div class="app__grid"></div>
 
-          <div class="viz__search">
-            <svg class="viz__icon" viewBox="0 0 24 24" width="18" height="18"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
-            <span class="viz__query">14 Elm Street</span><span class="viz__caret"></span>
+            <div class="app__controls">
+              <span class="app__ctl">+</span>
+              <span class="app__ctl">&minus;</span>
+              <span class="app__ctl app__ctl--compass"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 3l4 9h-8z" class="n"/><path d="M12 21l-4-9h8z" class="s"/></svg></span>
+            </div>
+
+            <div class="app__scale"><span class="app__scale-bar"></span><span class="mono">10 m</span></div>
           </div>
 
-          <div class="viz__meter">
-            <span class="mono">Measured area</span>
-            <b><span class="viz__count">210</span> m²</b>
-          </div>
+          <aside class="app__side">
+            <p class="mono app__side-title">Zones</p>
+            <p class="app__empty">Outline your lawn to add zones.</p>
+            <ul class="app__zones">
+              <li class="app__zone"><span class="app__swatch"></span>Back lawn<b><span class="app__n" data-to="164">164</span> m²</b></li>
+              <li class="app__zone"><span class="app__swatch"></span>Front lawns<b><span class="app__n" data-to="46">46</span> m²</b></li>
+            </ul>
+            <div class="app__total">Total<b><span class="app__n" data-to="210">210</span> m²</b></div>
 
-          <div class="viz__price">
-            <span class="mono viz__demo">Demo price</span>
-            <p class="viz__price-main">210 m² · €38 <span>per mow</span></p>
-            <span class="btn viz__btn">Book this mow <span>→</span></span>
-          </div>
+            <div class="app__price">
+              <span class="mono app__demo">Demo price</span>
+              <p class="app__amount">€38 <span>per mow</span></p>
+              <span class="btn app__btn">Book this mow <span>→</span></span>
+            </div>
+          </aside>
         </div>
       </div>
     </div>
