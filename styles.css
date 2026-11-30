@@ -1861,76 +1861,112 @@ html:not(.js) .est__map-wrap { height: auto; min-height: 260px; }
 /* ---------- where we mow: map ---------- */
 .area {
   display: grid;
-  grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+  grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
   grid-template-areas: "head map" "body map";
   grid-template-rows: auto 1fr;
   column-gap: clamp(32px, 5vw, 80px);
 }
 .area__head { grid-area: head; }
-.area__map { grid-area: map; align-self: center; }
+.area__map { grid-area: map; align-self: center; justify-self: end; width: 100%; max-width: 680px; }
 .area__body { grid-area: body; display: flex; flex-direction: column; gap: 20px; }
 
 .area__map {
   margin: 0;
-  padding: clamp(8px, 1.5vw, 20px);
+  padding: clamp(10px, 1.6vw, 22px);
   border-radius: 24px;
   background: #141612;
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 50px 100px -50px rgba(0, 0, 0, 0.9);
 }
-.area__map svg { display: block; width: 100%; height: auto; overflow: hidden; border-radius: 16px; }
-.area__bay { fill: #0b0c0a; stroke: rgba(243, 241, 234, 0.22); stroke-width: 1; stroke-linejoin: round; }
-.area__water {
-  fill: rgba(243, 241, 234, 0.3);
-  font: 400 9px var(--mono);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-.area__roads path { fill: none; stroke: rgba(243, 241, 234, 0.13); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.area__river { fill: none; stroke: rgba(243, 241, 234, 0.2); stroke-width: 1; stroke-dasharray: 1 3; stroke-linecap: round; }
+.area__canvas { position: relative; aspect-ratio: 1; }
+.area__canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: hidden; border-radius: 14px; }
+
+/* water reads lighter than the land, like a dark-mode map */
+.area__bay { fill: #1f2925; stroke: rgba(170, 210, 200, 0.22); stroke-width: 1; stroke-linejoin: round; }
+.area__roads path { fill: none; stroke: rgba(243, 241, 234, 0.12); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
 /* the dashed ring is revealed through a mask: a solid circle drawn with
    stroke-dashoffset, so the dashes appear to draw themselves */
 .area__ring { fill: none; stroke: var(--lime); stroke-width: 1.5; stroke-dasharray: 5 6; }
-.area__ring-wash { fill: rgba(198, 244, 50, 0.035); transition: opacity 0.8s ease 1.4s; }
+.area__ring-wash { fill: rgba(198, 244, 50, 0.04); transition: opacity 0.8s ease 1.4s; }
 .js .area__map:not(.is-in) .area__ring-wash { opacity: 0; }
-.area__ring-draw {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 12;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 0;
-}
+.area__ring-draw { fill: none; stroke: #fff; stroke-width: 12; stroke-dasharray: 100; stroke-dashoffset: 0; }
 .js .area__map:not(.is-in) .area__ring-draw { stroke-dashoffset: 100; }
 .js .area__map .area__ring-draw { transition: stroke-dashoffset 1.8s cubic-bezier(0.65, 0, 0.35, 1) 0.2s; }
-.area__ring-label { fill: var(--lime); font: 500 10px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
 
-.area__cbd rect { fill: rgb(var(--forest)); stroke: var(--lime); stroke-width: 1.5; }
-.area__cbd text { fill: var(--fg); font: 500 10px var(--mono); letter-spacing: 0.12em; }
-
-.area__dot { cursor: pointer; }
-.area__dot-core { fill: var(--lime); stroke: #141612; stroke-width: 2; transition: transform 0.2s ease; }
-.area__dot-ring { fill: none; stroke: var(--lime); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
-.area__dot-label {
-  fill: var(--fg);
-  font: 600 12px var(--sans);
-  paint-order: stroke;
-  stroke: #141612;
-  stroke-width: 4px;
-  stroke-linejoin: round;
-  opacity: 0;
-  transition: opacity 0.2s ease;
+/* HTML labels over the map, placed by --x / --y (percent of the canvas) */
+.area__ring-label,
+.area__water,
+.area__cbd,
+.area__dot { position: absolute; left: var(--x); top: var(--y); }
+.area__ring-label {
+  transform: translate(-50%, -50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #141612;
+  color: var(--lime);
+  font: 500 11px/1.4 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.area__water {
+  transform: translate(-50%, -50%);
+  color: rgba(190, 220, 210, 0.5);
+  font: 400 10px/1 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
   pointer-events: none;
 }
-.area__dot.is-active .area__dot-core { transform: scale(1.35); }
-.area__dot.is-active .area__dot-ring { animation: dot-pulse 1.2s ease-out infinite; }
-.area__dot.is-active .area__dot-label { opacity: 1; }
+
+.area__cbd i,
+.area__dot i { position: absolute; left: 0; top: 0; display: block; transform: translate(-50%, -50%); }
+.area__cbd i { width: 11px; height: 11px; background: rgb(var(--forest)); border: 1.5px solid var(--lime); }
+.area__cbd em,
+.area__dot em {
+  position: absolute;
+  font: 500 11px/1 var(--mono);
+  font-style: normal;
+  color: rgba(243, 241, 234, 0.82);
+  white-space: nowrap;
+  text-shadow: 0 0 3px #141612, 0 0 6px #141612;
+  transition: color 0.2s ease;
+}
+.area__cbd em { right: 12px; top: 0; transform: translateY(-50%); color: var(--fg); letter-spacing: 0.08em; }
+
+.area__dot { cursor: pointer; }
+.area__dot i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--lime);
+  box-shadow: 0 0 0 2px #141612;
+  transition: transform 0.2s ease;
+}
+.area__dot i::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--lime);
+  opacity: 0;
+}
+/* a larger invisible hit area for fingers */
+.area__dot::before { content: ""; position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; }
+.area__dot--r em { left: 10px; top: 0; transform: translateY(-50%); }
+.area__dot--l em { right: 10px; top: 0; transform: translateY(-50%); }
+.area__dot--t em { left: 0; bottom: 10px; transform: translateX(-50%); }
+.area__dot--b em { left: 0; top: 10px; transform: translateX(-50%); }
+.area__dot.is-active i { transform: translate(-50%, -50%) scale(1.3); }
+.area__dot.is-active i::after { animation: dot-pulse 1.2s ease-out infinite; }
+.area__dot.is-active em { color: var(--lime); }
 @keyframes dot-pulse {
-  0%   { transform: scale(0.5); opacity: 0.9; }
-  100% { transform: scale(1.6); opacity: 0; }
+  0%   { transform: scale(0.6); opacity: 0.9; }
+  100% { transform: scale(1.5); opacity: 0; }
 }
 /* dots appear after the ring has drawn */
-.area__dot { transition: opacity 0.4s ease; }
+.area__dot, .area__cbd { transition: opacity 0.4s ease; }
 .js .area__map:not(.is-in) .area__dot { opacity: 0; }
 .js .area__map.is-in .area__dot { transition-delay: 1.4s; }
 
@@ -2108,9 +2144,8 @@ html:not(.js) .est__map-wrap { height: auto; min-height: 260px; }
   .incl__desc { font-size: 14px; }
 
   .area { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "map" "body"; grid-template-rows: none; }
-  .area__map { margin-bottom: 24px; border-radius: 20px; }
+  .area__map { margin-bottom: 24px; border-radius: 20px; max-width: none; }
   .area__chip { padding: 8px 13px; font-size: 14px; }
-  .area__dot-label { font-size: 15px; } /* the map is scaled down on phones */
 
   .faq { grid-template-columns: minmax(0, 1fr); }
   .faq__side { position: static; }
@@ -2127,5 +2162,5 @@ html:not(.js) .est__map-wrap { height: auto; min-height: 260px; }
 
 @media (prefers-reduced-motion: reduce) {
   .incl__spot, .area__ring-draw, .area__ring-wash, .area__dot, .cta__stroke, .cta__fill { transition: none !important; }
-  .incl__spot.is-active::before, .area__dot.is-active .area__dot-ring { animation: none; }
+  .incl__spot.is-active::before, .area__dot.is-active i::after { animation: none; }
 }
