@@ -77,8 +77,8 @@
   const LOAD_TIMEOUT_MS = 15000;
   const LIME = '#c6f432';
 
-  // ---------- hero CTA: smooth scroll (the phone bar's CTA is handled in how.js) ----------
-  document.querySelectorAll('.hero a[href="#estimator"]').forEach((a) => {
+  // ---------- links to the estimator: smooth scroll (the phone bar's CTA is handled in how.js) ----------
+  document.querySelectorAll('a[href="#estimator"]:not(.how-bar__btn)').forEach((a) => {
     a.addEventListener('click', (e) => {
       e.preventDefault();
       section.scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth', block: 'start' });

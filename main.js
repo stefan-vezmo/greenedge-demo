@@ -7,6 +7,9 @@
       labels appear, the m² labels count up.
    3. Scroll (GSAP): the photo zooms into the back lawn, then "210 m²". */
 
+// footer: current year
+document.querySelectorAll('.footer__year').forEach((el) => { el.textContent = new Date().getFullYear(); });
+
 (function () {
   const root = document.documentElement;
   const hero = document.querySelector('.hero');
