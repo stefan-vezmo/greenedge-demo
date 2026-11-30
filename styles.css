@@ -1110,3 +1110,255 @@ a { color: inherit; }
 @media (max-width: 380px) {
   .btn { padding: 0 18px; }
 }
+
+/* =========================================================
+   ESTIMATOR — stage 1 (address + service area)
+   Same language as the How it works app: #141612 panel,
+   24px corners, General Sans, lime.
+   ========================================================= */
+
+.est {
+  position: relative;
+  background: var(--bg);
+  padding: clamp(56px, 10vh, 120px) var(--pad) clamp(48px, 9vh, 110px);
+}
+
+.est__head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(10px, 2vh, 18px);
+  margin-bottom: clamp(24px, 5vh, 48px);
+}
+.est__kicker { color: var(--lime); }
+.est__title {
+  margin: 0;
+  font-weight: 600;
+  font-size: clamp(36px, min(4.6vw, 7.4vh), 76px);
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+}
+.est__sub {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.est__app {
+  --gap: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: var(--gap);
+  border-radius: 24px;
+  background: #141612;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 50px 100px -50px rgba(0, 0, 0, 0.9);
+  font-family: var(--sans);
+  color: var(--fg);
+}
+
+/* ---------- search bar ---------- */
+.est__bar {
+  position: relative;
+  z-index: 2; /* the suggestion list drops over the map */
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.est__search { flex: 1; min-width: 0; }
+
+.est__search-wait {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: #1c1f1a;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 15px;
+  color: var(--muted);
+}
+.est__icon { flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+
+.est__mode {
+  flex: none;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 10px;
+  color: var(--muted);
+  background: #1c1f1a;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Places API (New) autocomplete. It lives in a shadow root, so only the
+   host properties and the ::part()s Google exposes can be styled. */
+gmp-place-autocomplete {
+  display: block;
+  width: 100%;
+  color-scheme: dark;
+  background-color: #1c1f1a;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  color: var(--fg);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  transition: border-color 0.2s ease;
+}
+gmp-place-autocomplete:focus-within { border-color: rgba(198, 244, 50, 0.6); }
+gmp-place-autocomplete::part(input) { font-family: var(--sans); color: var(--fg); }
+gmp-place-autocomplete::part(focus-ring) { border-color: transparent; }
+gmp-place-autocomplete::part(prediction-list) {
+  margin-top: 6px;
+  background: #1a1d18;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
+}
+gmp-place-autocomplete::part(prediction-item) {
+  font-family: var(--sans);
+  font-size: 14px;
+  color: var(--muted);
+  border-top-color: rgba(255, 255, 255, 0.06);
+}
+gmp-place-autocomplete::part(prediction-item-main-text) { color: var(--fg); }
+gmp-place-autocomplete::part(prediction-item-match) { color: var(--lime); font-weight: 600; }
+gmp-place-autocomplete::part(prediction-item-selected) { background: rgba(198, 244, 50, 0.1); }
+gmp-place-autocomplete::part(prediction-item-icon) { color: var(--muted); }
+
+/* ---------- map + panel ---------- */
+.est__main {
+  display: grid;
+  grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
+  gap: var(--gap);
+}
+
+.est__map-wrap {
+  position: relative;
+  height: clamp(440px, 70vh, 760px);
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: #1c1f1a;
+  background-image:
+    linear-gradient(rgba(198, 244, 50, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(198, 244, 50, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+  isolation: isolate;
+}
+.est__map { position: absolute; inset: 0; }
+.est__app.is-loading .est__map-wrap::after {
+  content: "Loading map…";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.est__side {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  padding: 18px;
+  border-radius: 14px;
+  background: #1a1d18;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.est__block { display: flex; flex-direction: column; gap: 8px; }
+.est__block + .est__block { padding-top: 22px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.est__label { color: var(--muted); font-size: 10px; }
+
+.est__address { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
+.est__address.is-empty { font-size: 15px; font-weight: 500; color: var(--muted); }
+
+.est__muted { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+
+.est__result { display: flex; gap: 10px; align-items: flex-start; }
+.est__result-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.est__result-text { margin: 0; font-size: 15px; line-height: 1.45; }
+.est__result-text strong { font-weight: 600; }
+.est__result.is-in .est__result-text strong { color: var(--lime); }
+.est__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--lime);
+  box-shadow: 0 0 0 4px rgba(198, 244, 50, 0.18);
+}
+.est__result.is-out .est__dot { background: transparent; border: 1.5px solid var(--muted); box-shadow: none; }
+.est__notify { margin: 4px 0 0; font-size: 14px; font-weight: 600; color: var(--lime); }
+
+.est__zones { list-style: none; margin: 0; padding: 0; }
+
+/* ---------- the dropped pin ---------- */
+.est-pin { width: 36px; height: 46px; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55)); }
+.est-pin svg { display: block; }
+.est-pin__body { fill: var(--lime); stroke: #141612; stroke-width: 1.5; }
+.est-pin__hole { fill: #141612; }
+.est-pin.is-dropping { animation: est-pin-drop 0.7s cubic-bezier(0.3, 0, 0.3, 1) both; transform-origin: 50% 100%; }
+@keyframes est-pin-drop {
+  0%   { transform: translateY(-140px); opacity: 0; }
+  15%  { opacity: 1; }
+  60%  { transform: translateY(0) scale(1.08, 0.88); }
+  78%  { transform: translateY(-10px) scale(0.97, 1.04); }
+  100% { transform: none; }
+}
+
+/* ---------- failure (and no JS): call-us message instead of a broken box ---------- */
+.est__fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background: #1c1f1a;
+}
+.est__fallback-title { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.est__fallback-text { margin: 0; font-size: 15px; color: var(--muted); }
+.est__phone { color: var(--lime); font-weight: 600; white-space: nowrap; }
+
+.est__app.is-failed .est__fallback,
+html:not(.js) .est__fallback { display: flex; }
+.est__app.is-failed .est__bar,
+.est__app.is-failed .est__side,
+html:not(.js) .est__bar,
+html:not(.js) .est__side { display: none; }
+.est__app.is-failed .est__main,
+html:not(.js) .est__main { grid-template-columns: minmax(0, 1fr); }
+.est__app.is-failed .est__map-wrap,
+html:not(.js) .est__map-wrap { height: auto; min-height: 260px; }
+
+/* ---------- phones: map on top (~60svh), panel below ---------- */
+@media (max-width: 767px) {
+  .est__app { --gap: 10px; border-radius: 20px; }
+  .est__main { grid-template-columns: minmax(0, 1fr); }
+  .est__map-wrap { height: 60vh; height: 60svh; min-height: 300px; }
+  .est__side { padding: 16px; gap: 18px; }
+  .est__block + .est__block { padding-top: 18px; }
+  .est__sub { font-size: 16px; }
+}
+
+@media (max-width: 380px) {
+  .est__mode { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .est-pin.is-dropping { animation: none; }
+}

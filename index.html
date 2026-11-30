@@ -109,7 +109,7 @@
       </h1>
       <p class="hero__sub">Lawn mowing, quoted from satellite view. Outline your yard, get a fixed price in 30 seconds.</p>
       <div class="hero__cta">
-        <a class="btn" href="#quote">Get your price in 30 seconds <span aria-hidden="true">→</span></a>
+        <a class="btn" href="#estimator">Get your price in 30 seconds <span aria-hidden="true">→</span></a>
         <a class="link" href="#how" style="--i:1">How it works</a>
       </div>
     </div>
@@ -245,12 +245,65 @@
       <span class="mono how-bar__demo">Demo price</span>
       <p class="how-bar__amount">€38 <span>per mow</span></p>
     </div>
-    <a class="btn how-bar__btn" href="#quote" tabindex="-1">Get your real price <span aria-hidden="true">→</span></a>
+    <a class="btn how-bar__btn" href="#estimator" tabindex="-1">Get your real price <span aria-hidden="true">→</span></a>
   </div>
+
+  <!-- ============ ESTIMATOR (stage 1: address + service area) ============ -->
+  <!-- estimator.js fetches the Maps key from /api/config, loads Google Maps
+       (places, geometry) as the section nears the screen, and mounts the
+       Places autocomplete into .est__search. If anything fails, .is-failed
+       swaps the app for the call-us message (also shown without JS). -->
+  <section class="est" id="estimator" aria-labelledby="est-title">
+    <div class="est__head">
+      <p class="mono est__kicker">Your price</p>
+      <h2 id="est-title" class="est__title">Find your address.</h2>
+      <p class="est__sub">Start typing your street. We'll check that we mow there, then you outline your lawn.</p>
+    </div>
+
+    <div class="est__app is-loading">
+      <div class="est__bar">
+        <div class="est__search">
+          <div class="est__search-wait">
+            <svg class="est__icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+            <span>Loading address search…</span>
+          </div>
+        </div>
+        <span class="mono est__mode">Satellite</span>
+      </div>
+
+      <div class="est__main">
+        <div class="est__map-wrap">
+          <div class="est__map"></div>
+          <div class="est__fallback" role="alert">
+            <p class="est__fallback-title">The map couldn't load.</p>
+            <!-- TODO: replace with <a href="tel:+61…">(03) …</a> -->
+            <p class="est__fallback-text">Call us instead: <span class="est__phone">[phone placeholder]</span></p>
+          </div>
+        </div>
+
+        <aside class="est__side" aria-live="polite">
+          <div class="est__block">
+            <p class="mono est__label">Address</p>
+            <p class="est__address is-empty">No address yet</p>
+          </div>
+          <div class="est__block">
+            <p class="mono est__label">Service area</p>
+            <div class="est__area"><p class="est__muted">Choose an address to check.</p></div>
+          </div>
+          <div class="est__block est__block--zones">
+            <p class="mono est__label">Zones</p>
+            <p class="est__muted">Outline your lawn to add zones.</p>
+            <ul class="est__zones"></ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
 
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js" defer></script>
   <script src="main.js" defer></script>
   <script src="how.js" defer></script>
+  <script src="estimator.js" defer></script>
 </body>
 </html>

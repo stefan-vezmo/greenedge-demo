@@ -268,9 +268,9 @@
         bar.setAttribute('aria-hidden', show ? 'false' : 'true');
         barBtn.tabIndex = show ? 0 : -1;
       };
-      // CTA: the estimator (#quote) if the page has one, else the hero CTA
+      // CTA: the estimator (#estimator) if the page has one, else the hero CTA
       const onBarClick = (e) => {
-        const target = document.getElementById('quote');
+        const target = document.getElementById('estimator');
         e.preventDefault();
         const behavior = reduce ? 'auto' : 'smooth';
         if (target) target.scrollIntoView({ behavior, block: 'start' });
